@@ -1,0 +1,9 @@
+{
+  "name": "ALM Market",
+  "short_name": "ALM Market",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0f172a",
+  "icons": []
+}
