@@ -1,9 +1,13 @@
 {
+  "background_color": "#ffffff",
+  "dir": "ltr",
+  "display": "standalone",
   "name": "ALM Market",
+  "orientation": "any",
+  "scope": "./",
   "short_name": "ALM Market",
   "start_url": "./",
-  "display": "standalone",
-  "background_color": "#ffffff",
   "theme_color": "#0f172a",
+  "description": "ALM Market management PWA",
   "icons": []
 }
