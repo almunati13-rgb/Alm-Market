@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ALM Market</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #f8fafc; color: #0f172a; }
+    .card { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.06); max-width: 720px; margin: 0 auto; }
+    h1 { margin: 0 0 8px; font-size: 1.4rem; }
+    .status { font-size: .9rem; color: #475569; margin-bottom: 16px; }
+    .item { border-top: 1px solid #e2e8f0; padding: 10px 0; display: flex; justify-content: space-between; }
+    .err { color: #b91c1c; background: #fef2f2; padding: 10px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>ALM Market</h1>
+    <div id="status" class="status">ከSupabase በመገናኘት ላይ...</div>
+    <div id="list"></div>
+  </div>
+
+  <script src="./config.js"></script>
+  <script type="module">
+    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+    const statusEl = document.getElementById("status");
+    const listEl = document.getElementById("list");
+    const cfg = window.ALM_CONFIG || {};
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) {
+      statusEl.innerHTML = '<div class="err">config.js ውስጥ URL ወይም Key ጎድሏል።</div>';
+    } else {
+      const supabase = createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+      const { data, error } = await supabase.from("items").select("*").limit(20);
+
+      if (error) {
+        statusEl.innerHTML = `<div class="err">ዳታቤዝ ስህተት: ${error.message}</div>`;
+      } else {
+        statusEl.textContent = `ተገናኝቷል (${data.length} ዕቃዎች)`;
+        listEl.innerHTML = data.length
+          ? data.map((row) => `<div class="item"><span>${row.name ?? row.title ?? JSON.stringify(row)}</span><strong>${row.price ?? ""}</strong></div>`).join("")
+          : "<p>ምንም ዕቃ አልተገኘም።</p>";
+      }
+    }
+  </script>
+</body>
+</html>
