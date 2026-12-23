@@ -1,1 +1,1 @@
-window.ALM_CONFIG={SUPABASE_URL:"https://zrbanuwtbcmdzwzasibl.supabase.co",SUPABASE_ANON_KEY:"sb_publishable_9wbA3OZc2n-xPAqxCeGAMQ_CmahVuuE"};
+window.ALM_CONFIG={SUPABASE_URL:"https://zrbanuwtbcmdzwzasibl.supabase.co",SUPABASE_ANON_KEY:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpyYmFudXd0YmNtZHp3emFzaWJsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5ODc4NjksImV4cCI6MjExMzU2Mzg2OX0.0x5qBdu5cOLgxEj3rGVczuxbVa0Du2sNUf2pBCMJRU4"};
