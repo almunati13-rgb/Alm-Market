@@ -631,9 +631,10 @@ footer{
         </div>
         <div>
           <label id="payLab">የክፍያ አይነት</label>
-          <select id="payType"><option value="cash">Cash / በጥሬ ገንዘብ</option><option value="credit">Credit / ዱቤ</option></select>
+          <select id="payType"><option value="cash">Cash / በጥሬ ገንዘብ</option><option value="credit">Credit / ዱቤ</option><option value="split">ከፊል / ካሽ + ዱቤ</option></select>
         </div>
       </div>
+      <div id="splitWrap" class="hidden"><label>አሁን የተከፈለ ካሽ (Br)</label><input id="splitPaid" type="number" inputmode="decimal" min="0" step="0.01" placeholder="ለምሳሌ 700"><label>ቀሪ ዱቤ (Br)</label><input id="splitDue" type="number" inputmode="decimal" min="0" step="0.01" placeholder="ለምሳሌ 300"></div>
       <div id="customerWrap" class="hidden">
         <label id="customerLab">የደንበኛ ስም</label>
         <input id="customer" list="customerSuggestions" placeholder="ስም">
@@ -1054,7 +1055,7 @@ function render(){
     $('stockInCost').placeholder=money(selP.cost);
     $('stockInPrice').placeholder=money(selP.price);
   }
-  $('saleRows').innerHTML=db.sales.slice().reverse().slice(0,15).map(s=>`<tr><td>${esc(s.name)}</td><td>${esc(s.saleLabel||s.qty+' '+(s.unit||''))}</td><td>${money(s.price)}</td><td><strong>${money(s.total!=null?s.total:s.qty*s.price)}</strong></td><td>${s.type==='credit'?'<span class="pill red">ዱቤ</span>':'<span class="pill">Cash</span>'}</td><td>${s.createdAt?ethiopianDateTime(s.createdAt):'—'}</td><td>${role==='admin'?`<button class="danger mini" data-void="${s.id}">ሰርዝ</button>`:''}</td></tr>`).join('')||`<tr><td colspan="6" class="empty">${t('noSales')}</td></tr>`;
+  $('saleRows').innerHTML=db.sales.slice().reverse().slice(0,15).map(s=>`<tr><td>${esc(s.name)}</td><td>${esc(s.saleLabel||s.qty+' '+(s.unit||''))}</td><td>${money(s.price)}</td><td><strong>${money(s.total!=null?s.total:s.qty*s.price)}</strong></td><td>${s.type==='credit'?'<span class="pill red">ዱቤ</span>':s.type==='split'?`<span class="pill gold">ከፊል (ዱቤ ${money(s.creditAmount)})</span>`:'<span class="pill">Cash</span>'}</td><td>${s.createdAt?ethiopianDateTime(s.createdAt):'—'}</td><td>${role==='admin'?`<button class="danger mini" data-void="${s.id}">ሰርዝ</button>`:''}</td></tr>`).join('')||`<tr><td colspan="6" class="empty">${t('noSales')}</td></tr>`;
   $('registeredCustomerRows').innerHTML=db.customers.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.phone||'—')}</td><td>${esc(c.note||'—')}</td></tr>`).join('')||`<tr><td colspan="3" class="empty">${lang==='am'?'ደንበኛ አልተመዘገበም':'No customers registered'}</td></tr>`;
   $('customerSuggestions').innerHTML=db.customers.map(c=>`<option value="${esc(c.name)}">`).join('');
   $('debtCustomer').innerHTML=db.debts.filter(d=>debtBalance(d)>0).map(d=>`<option value="${d.id}">${esc(d.customer)} — ${money(debtBalance(d))}</option>`).join('');
@@ -1129,7 +1130,12 @@ $('sellUnitOptions').onclick=e=>{
   $('sellUnitOptions').classList.add('hidden');
   updateSalePreview();
 };
-$('payType').onchange=()=>$('customerWrap').classList.toggle('hidden',$('payType').value!=='credit');
+const saleTotal=()=>{const p=db.products.find(x=>x.id==$('sellProduct').value),e=$('sellUnit');return p?round2((e.dataset.quantity!==undefined?+e.dataset.quantity:parseSaleQuantity(e.value))*p.price):0};
+let typed='splitPaid';
+function syncSplit(){const other=typed==='splitPaid'?'splitDue':'splitPaid',v=$(typed).value;$(other).value=v===''?'':String(Math.max(0,round2(saleTotal()-v)))}
+['splitPaid','splitDue'].forEach(id=>$(id).oninput=()=>{typed=id;syncSplit()});
+['sellUnit','sellUnitOptions','sellProduct','sellProductSearch'].forEach(id=>['input','change','click'].forEach(ev=>$(id).addEventListener(ev,()=>setTimeout(syncSplit))));
+$('payType').onchange=()=>{const v=$('payType').value;$('customerWrap').classList.toggle('hidden',v==='cash');$('splitWrap').classList.toggle('hidden',v!=='split');syncSplit()};
 
 async function get(q){const {data,error}=await q;if(error){alert(error.message);throw error}return data}
 async function load(){
@@ -1179,8 +1185,12 @@ $('recordSale').onclick=async()=>{
   if(!p||!(qty>0))return alert('ዕቃና መጠን አረጋግጥ');
   const total=round2(qty*p.price),type=$('payType').value;
   let paid=type==='cash'?total:0;
+  if(type==='split'){
+    syncSplit();paid=$('splitPaid').value===''?NaN:+$('splitPaid').value;
+    if(!(paid>0&&paid<total))return alert('የተከፈለው ከ0 በላይ እና ከ'+money(total)+' በታች መሆን አለበት');
+  }
   if(await run('alm_sell',{p_item:p.id,p_qty:qty,p_paid:paid,p_customer:$('customer').value,p_phone:$('phone').value})){
-    clear('customer','phone','sellUnit');delete e.dataset.quantity;$('payType').value='cash';$('customerWrap').classList.add('hidden');updateSalePreview();
+    clear('customer','phone','sellUnit','splitPaid','splitDue');$('splitWrap').classList.add('hidden');delete e.dataset.quantity;$('payType').value='cash';$('customerWrap').classList.add('hidden');updateSalePreview();
   }
 };
 $('registerCustomer').onclick=async()=>{
