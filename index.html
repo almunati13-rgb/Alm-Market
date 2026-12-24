@@ -1,54 +1,61 @@
-<!DOCTYPE html>
-<html lang="am">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ALM Market</title>
-  <link rel="manifest" href="./manifest.json" />
-  <meta name="theme-color" content="#0f172a" />
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #f8fafc; color: #0f172a; }
-    .card { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.06); max-width: 720px; margin: 0 auto; }
-    h1 { margin: 0 0 8px; font-size: 1.4rem; }
-    .status { font-size: .9rem; color: #475569; margin-bottom: 16px; }
-    .item { border-top: 1px solid #e2e8f0; padding: 10px 0; display: flex; justify-content: space-between; }
-    .err { color: #b91c1c; background: #fef2f2; padding: 10px; border-radius: 8px; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <h1>ALM Market</h1>
-    <div id="status" class="status">ከSupabase በመገናኘት ላይ...</div>
-    <div id="list"></div>
-  </div>
-
-  <script src="./config.js"></script>
-  <script type="module">
-    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
-    const statusEl = document.getElementById("status");
-    const listEl = document.getElementById("list");
-    const cfg = window.ALM_CONFIG || {};
-
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
-    }
-
-    if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) {
-      statusEl.innerHTML = '<div class="err">config.js ውስጥ URL ወይም Key ጎድሏል።</div>';
-    } else {
-      const supabase = createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
-      const { data, error } = await supabase.from("items").select("*").limit(20);
-
-      if (error) {
-        statusEl.innerHTML = `<div class="err">ዳታቤዝ ስህተት: ${error.message}</div>`;
-      } else {
-        statusEl.textContent = `ተገናኝቷል (${data.length} ዕቃዎች)`;
-        listEl.innerHTML = data.length
-          ? data.map((row) => `<div class="item"><span>${row.name ?? row.title ?? JSON.stringify(row)}</span><strong>${row.price ?? ""}</strong></div>`).join("")
-          : "<p>ምንም ዕቃ አልተገኘም።</p>";
-      }
-    }
-  </script>
-</body>
-</html>
+<!doctype html>
+<html lang="am"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ALM Market</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f3;color:#1b261f;font:15px/1.5 system-ui,sans-serif;padding:12px;max-width:640px;margin:auto}
+input,select,button{font:inherit;width:100%;padding:11px;margin-top:6px;border-radius:10px;border:1px solid #d5ddd6}
+button{background:#1e4d33;color:#fff;border:0;font-weight:700}.d{background:#fdeceb;color:#b8322c}
+.card{background:#fff;border-radius:14px;padding:12px;margin-top:10px}.item{border-top:1px solid #e2e7e0;padding:8px 0}[hidden]{display:none}
+</style></head><body>
+<h2>ALM Market</h2>
+<div class="card" id="login"><input id="email" type="email" placeholder="ኢሜይል"><input id="pass" type="password" placeholder="ፓስወርድ"><button id="in">ግባ</button></div>
+<main id="app" hidden>
+<div class="card" id="stats"></div>
+<div class="card"><h3>ሽያጭ</h3><select id="prod"></select><input id="qty" type="number" step="any" placeholder="መጠን (በኪሎ/ሊትር፦ 0.25)">
+<input id="paid" type="number" step="any" placeholder="የተከፈለ (ባዶ = ሙሉ፣ 0 = ዱቤ)"><input id="cust" placeholder="የደንበኛ ሙሉ ስም (ለዱቤ)"><input id="phone" type="tel" placeholder="ስልክ"><button id="sell">ሽያጭ መዝግብ</button></div>
+<div class="card" id="admin" hidden><h3>ዕቃ (Admin)</h3><select id="edit"></select><input id="name" placeholder="የዕቃ ስም"><select id="unit"><option>pcs</option><option>kg</option><option>liter</option><option>packet</option><option>box</option></select><input id="price" type="number" placeholder="የመሸጫ ዋጋ"><input id="cost" type="number" placeholder="የግዢ ዋጋ"><input id="add" type="number" placeholder="የገባ ብዛት"><button id="save">አስቀምጥ</button></div>
+<div class="card"><h3>ዱቤ</h3><div id="debts"></div></div>
+<div class="card"><h3>የቅርብ ሽያጮች</h3><div id="sales"></div></div>
+<button id="out" class="d">ውጣ</button>
+</main>
+<script src="./config.js?v=5"></script>
+<script type="module">
+import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
+navigator.serviceWorker?.getRegistrations().then(a=>a.forEach(r=>r.unregister()));
+const $=i=>document.getElementById(i), c=window.ALM_CONFIG, db=createClient(c.SUPABASE_URL,c.SUPABASE_ANON_KEY);
+const esc=s=>String(s??'').replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';'), br=n=>Number(n||0).toLocaleString()+' Br';
+let role, items=[], costs=[];
+const q=async p=>{const {data,error}=await p;if(error){alert(error.message);throw error}return data};
+async function load(){
+  const {data:{session}}=await db.auth.getSession();
+  if(!session){$('login').hidden=false;$('app').hidden=true;return}
+  const me=await q(db.from('alm_profiles').select('role').maybeSingle());
+  if(!me){alert('ይህ አካውንት ፍቃድ አልተሰጠውም');await db.auth.signOut();return load()}
+  role=me.role;$('login').hidden=true;$('app').hidden=false;$('admin').hidden=role!=='admin';
+  const day=new Date();day.setHours(0,0,0,0);
+  const [it,debts,sales,today]=await Promise.all([
+    q(db.from('items').select('*').order('name')), q(db.from('alm_debts').select('*').order('customer')),
+    q(db.from('alm_sales').select('*').order('id',{ascending:false}).limit(20)),
+    q(db.from('alm_sales').select('total,alm_sale_costs(cost)').gte('at',day.toISOString()))]);
+  items=it;costs=role==='admin'?await q(db.from('alm_costs').select('*')):[];
+  const total=today.reduce((a,s)=>a+Number(s.total),0);
+  const cost=today.reduce((a,s)=>a+Number([s.alm_sale_costs].flat()[0]?.cost||0),0);
+  $('stats').innerHTML=`የዛሬ ሽያጭ፦ <b>${br(total)}</b>`+(role==='admin'?`<br>የዛሬ ትርፍ፦ <b>${br(total-cost)}</b>`:'')+`<br>ቀሪ ዱቤ፦ <b>${br(debts.reduce((a,d)=>a+(d.total-d.paid),0))}</b>`;
+  const opts=items.map(i=>`<option value="${i.id}">${esc(i.name)} · ${br(i.price)} · ቀሪ ${i.qty} ${esc(i.unit)}</option>`).join('');
+  $('prod').innerHTML=opts;$('edit').innerHTML='<option value="">＋ አዲስ ዕቃ</option>'+opts;fill();
+  $('debts').innerHTML=debts.filter(d=>d.total-d.paid>0).map(d=>`<div class="item">${esc(d.customer)} ${esc(d.phone)} <b>${br(d.total-d.paid)}</b><button data-pay="${d.id}">ክፍያ</button></div>`).join('')||'ዱቤ የለም';
+  $('sales').innerHTML=sales.map(s=>`<div class="item">${esc(s.name)} × ${s.qty} · ${br(s.total)}<br><small>${new Date(s.at).toLocaleString()}</small>${role==='admin'?`<button class="d" data-void="${s.id}">ሰርዝ</button>`:''}</div>`).join('');
+}
+function fill(){const i=items.find(x=>x.id==$('edit').value);$('name').value=i?.name||'';$('unit').value=i?.unit||'pcs';$('price').value=i?.price||'';$('cost').value=costs.find(x=>x.item_id==i?.id)?.cost??'';$('add').value=''}
+async function run(btn,fn,args){btn.disabled=true;try{await q(db.rpc(fn,args));alert('ተመዝግቧል ✓');await load();return true}catch(e){return false}finally{btn.disabled=false}}
+const val=i=>$(i).value.trim()===''?null:Number($(i).value);
+$('in').onclick=async()=>{await q(db.auth.signInWithPassword({email:$('email').value.trim(),password:$('pass').value}));$('pass').value='';load()};
+$('out').onclick=async()=>{await db.auth.signOut();load()};
+$('edit').onchange=fill;
+$('sell').onclick=async e=>{if(await run(e.target,'alm_sell',{p_item:val('prod'),p_qty:val('qty'),p_paid:val('paid'),p_customer:$('cust').value,p_phone:$('phone').value}))for(const i of ['qty','paid','cust','phone'])$(i).value=''};
+$('save').onclick=e=>run(e.target,'alm_save_item',{p_id:val('edit'),p_name:$('name').value,p_unit:$('unit').value,p_price:val('price')??0,p_cost:val('cost')??0,p_add:val('add')??0});
+document.addEventListener('click',e=>{const d=e.target.dataset;
+  if(d.pay){const a=prompt('የከፈለው መጠን');if(a)run(e.target,'alm_pay',{p_debt:+d.pay,p_amount:+a})}
+  if(d.void&&confirm('ሽያጩ ይሰረዝ?'))run(e.target,'alm_void_sale',{p_sale:+d.void})});
+load();
+</script></body></html>
