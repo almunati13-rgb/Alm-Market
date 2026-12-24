@@ -580,7 +580,7 @@ footer{
           <input id="pname" placeholder="ለምሳሌ ስኳር" autocomplete="off">
           <div id="productDuplicateNotice" class="duplicate-notice hidden" aria-live="polite"></div>
         </div>
-        <div><label id="unitLab">መለኪያ</label><select id="punit"><option>pcs</option><option>kg</option><option>liter</option><option>packet</option><option>box</option></select></div>
+        <div><label id="unitLab">መለኪያ</label><select id="punit"><option>pcs</option><option>kg</option><option>liter</option><option>packet</option><option>box</option><option>ደርዘን</option><option>ጠርሙስ</option><option>ኩንታል</option><option>ከረጢት</option></select></div>
         <div><label id="costLab">የግዢ ዋጋ (Admin ብቻ)</label><input id="pcost" type="number" min="0" step="any" placeholder="0"></div>
         <div><label id="priceLab">የመሸጫ ዋጋ</label><input id="pprice" type="number" min="0" step="any" placeholder="0"></div>
         <div><label id="qtyLab">የመጀመሪያ ብዛት</label><input id="pqty" type="number" min="0" step="any" value="0"></div>
@@ -596,6 +596,7 @@ footer{
         <div><label id="stockInCostLab">አዲስ የግዢ ዋጋ (አማራጭ)</label><input id="stockInCost" type="number" min="0" step="any" placeholder="ያለው ይቀመጣል"></div>
         <div><label id="stockInPriceLab">አዲስ የመሸጫ ዋጋ (አማራጭ)</label><input id="stockInPrice" type="number" min="0" step="any" placeholder="ያለው ይቀመጣል"></div>
       </div>
+      <label>መለኪያ ቀይር (ካስፈለገ)</label><select id="stockInUnit"><option value="">ያለው ይቀመጣል</option><option>pcs</option><option>kg</option><option>liter</option><option>packet</option><option>box</option><option>ደርዘን</option><option>ጠርሙስ</option><option>ኩንታል</option><option>ከረጢት</option></select>
       <button id="addStock" class="secondary" style="margin-top:14px">ወደ ክምችት ጨምር / ዋጋ አዘምን</button>
       <p class="muted" id="stockInHint" style="margin:8px 0 0">የገባው መጠን አሁን ካለው ቀሪ ዕቃ ላይ ይደመራል፤ ዋጋ ከጨመረ ወይም ከቀነሰ ከላይ ማሻሻል ትችላለህ።</p>
     </div>
@@ -908,7 +909,7 @@ function dtab(name){
 function unitOptions(unit){
   if(unit==='kg')return [{label:'1/8 kg (እሩብ ግማሽ)',value:0.125},{label:'1/4 kg (እሩብ)',value:0.25},{label:'1/2 kg (ግማሽ)',value:0.5},...Array.from({length:100},(_,i)=>({label:(i+1)+' kg',value:i+1}))];
   if(unit==='liter')return [...[10,15,20,25,30,50,100,250,500].map(ml=>({label:ml+' ml',value:ml/1000})),...Array.from({length:100},(_,i)=>({label:(i+1)+' liter',value:i+1}))];
-  const n=unit==='pcs'?'pcs':unit==='packet'?'packet':'box';
+  const n=unit;
   return Array.from({length:100},(_,i)=>({label:(i+1)+' '+n,value:i+1}));
 }
 function renderSellProductOptions(query=''){
@@ -1135,6 +1136,7 @@ let typed='splitPaid';
 function syncSplit(){const other=typed==='splitPaid'?'splitDue':'splitPaid',v=$(typed).value;$(other).value=v===''?'':String(Math.max(0,round2(saleTotal()-v)))}
 ['splitPaid','splitDue'].forEach(id=>$(id).oninput=()=>{typed=id;syncSplit()});
 ['sellUnit','sellUnitOptions','sellProduct','sellProductSearch'].forEach(id=>['input','change','click'].forEach(ev=>$(id).addEventListener(ev,()=>setTimeout(syncSplit))));
+$('stockInProduct').addEventListener('change',()=>$('stockInUnit').value='');
 $('payType').onchange=()=>{const v=$('payType').value;$('customerWrap').classList.toggle('hidden',v==='cash');$('splitWrap').classList.toggle('hidden',v!=='split');syncSplit()};
 
 async function get(q){const {data,error}=await q;if(error){alert(error.message);throw error}return data}
@@ -1177,7 +1179,7 @@ $('addProduct').onclick=async()=>{
 $('addStock').onclick=async()=>{
   const p=db.products.find(x=>x.id==$('stockInProduct').value);if(!p)return;
   const v=(i,d)=>$(i).value===''?d:+$(i).value;
-  if(await run('alm_save_item',{p_id:p.id,p_name:p.name,p_unit:p.unit,p_price:v('stockInPrice',p.price),p_cost:v('stockInCost',p.cost),p_add:v('stockInQty',0)}))clear('stockInQty','stockInCost','stockInPrice');
+  if(await run('alm_save_item',{p_id:p.id,p_name:p.name,p_unit:$('stockInUnit').value||p.unit,p_price:v('stockInPrice',p.price),p_cost:v('stockInCost',p.cost),p_add:v('stockInQty',0)}))clear('stockInQty','stockInCost','stockInPrice','stockInUnit');
 };
 $('recordSale').onclick=async()=>{
   const p=db.products.find(x=>x.id==$('sellProduct').value),e=$('sellUnit');
