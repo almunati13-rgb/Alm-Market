@@ -1,61 +1,1217 @@
 <!doctype html>
-<html lang="am"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ALM Market</title>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#1e4d33">
+<title>ALM Market – Management</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f4f6f3;color:#1b261f;font:15px/1.5 system-ui,sans-serif;padding:12px;max-width:640px;margin:auto}
-input,select,button{font:inherit;width:100%;padding:11px;margin-top:6px;border-radius:10px;border:1px solid #d5ddd6}
-button{background:#1e4d33;color:#fff;border:0;font-weight:700}.d{background:#fdeceb;color:#b8322c}
-.card{background:#fff;border-radius:14px;padding:12px;margin-top:10px}.item{border-top:1px solid #e2e7e0;padding:8px 0}[hidden]{display:none}
-</style></head><body>
-<h2>ALM Market</h2>
-<div class="card" id="login"><input id="email" type="email" placeholder="ኢሜይል"><input id="pass" type="password" placeholder="ፓስወርድ"><button id="in">ግባ</button></div>
-<main id="app" hidden>
-<div class="card" id="stats"></div>
-<div class="card"><h3>ሽያጭ</h3><select id="prod"></select><input id="qty" type="number" step="any" placeholder="መጠን (በኪሎ/ሊትር፦ 0.25)">
-<input id="paid" type="number" step="any" placeholder="የተከፈለ (ባዶ = ሙሉ፣ 0 = ዱቤ)"><input id="cust" placeholder="የደንበኛ ሙሉ ስም (ለዱቤ)"><input id="phone" type="tel" placeholder="ስልክ"><button id="sell">ሽያጭ መዝግብ</button></div>
-<div class="card" id="admin" hidden><h3>ዕቃ (Admin)</h3><select id="edit"></select><input id="name" placeholder="የዕቃ ስም"><select id="unit"><option>pcs</option><option>kg</option><option>liter</option><option>packet</option><option>box</option></select><input id="price" type="number" placeholder="የመሸጫ ዋጋ"><input id="cost" type="number" placeholder="የግዢ ዋጋ"><input id="add" type="number" placeholder="የገባ ብዛት"><button id="save">አስቀምጥ</button></div>
-<div class="card"><h3>ዱቤ</h3><div id="debts"></div></div>
-<div class="card"><h3>የቅርብ ሽያጮች</h3><div id="sales"></div></div>
-<button id="out" class="d">ውጣ</button>
-</main>
-<script src="./config.js?v=5"></script>
-<script type="module">
-import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
-navigator.serviceWorker?.getRegistrations().then(a=>a.forEach(r=>r.unregister()));
-const $=i=>document.getElementById(i), c=window.ALM_CONFIG, db=createClient(c.SUPABASE_URL,c.SUPABASE_ANON_KEY);
-const esc=s=>String(s??'').replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';'), br=n=>Number(n||0).toLocaleString()+' Br';
-let role, items=[], costs=[];
-const q=async p=>{const {data,error}=await p;if(error){alert(error.message);throw error}return data};
-async function load(){
-  const {data:{session}}=await db.auth.getSession();
-  if(!session){$('login').hidden=false;$('app').hidden=true;return}
-  const me=await q(db.from('alm_profiles').select('role').maybeSingle());
-  if(!me){alert('ይህ አካውንት ፍቃድ አልተሰጠውም');await db.auth.signOut();return load()}
-  role=me.role;$('login').hidden=true;$('app').hidden=false;$('admin').hidden=role!=='admin';
-  const day=new Date();day.setHours(0,0,0,0);
-  const [it,debts,sales,today]=await Promise.all([
-    q(db.from('items').select('*').order('name')), q(db.from('alm_debts').select('*').order('customer')),
-    q(db.from('alm_sales').select('*').order('id',{ascending:false}).limit(20)),
-    q(db.from('alm_sales').select('total,alm_sale_costs(cost)').gte('at',day.toISOString()))]);
-  items=it;costs=role==='admin'?await q(db.from('alm_costs').select('*')):[];
-  const total=today.reduce((a,s)=>a+Number(s.total),0);
-  const cost=today.reduce((a,s)=>a+Number([s.alm_sale_costs].flat()[0]?.cost||0),0);
-  $('stats').innerHTML=`የዛሬ ሽያጭ፦ <b>${br(total)}</b>`+(role==='admin'?`<br>የዛሬ ትርፍ፦ <b>${br(total-cost)}</b>`:'')+`<br>ቀሪ ዱቤ፦ <b>${br(debts.reduce((a,d)=>a+(d.total-d.paid),0))}</b>`;
-  const opts=items.map(i=>`<option value="${i.id}">${esc(i.name)} · ${br(i.price)} · ቀሪ ${i.qty} ${esc(i.unit)}</option>`).join('');
-  $('prod').innerHTML=opts;$('edit').innerHTML='<option value="">＋ አዲስ ዕቃ</option>'+opts;fill();
-  $('debts').innerHTML=debts.filter(d=>d.total-d.paid>0).map(d=>`<div class="item">${esc(d.customer)} ${esc(d.phone)} <b>${br(d.total-d.paid)}</b><button data-pay="${d.id}">ክፍያ</button></div>`).join('')||'ዱቤ የለም';
-  $('sales').innerHTML=sales.map(s=>`<div class="item">${esc(s.name)} × ${s.qty} · ${br(s.total)}<br><small>${new Date(s.at).toLocaleString()}</small>${role==='admin'?`<button class="d" data-void="${s.id}">ሰርዝ</button>`:''}</div>`).join('');
+:root{
+  --green:#1e4d33;
+  --green2:#2a6946;
+  --green-soft:#edf4ef;
+  --gold:#e5bd45;
+  --bg:#f4f6f3;
+  --card:#ffffff;
+  --ink:#1b261f;
+  --muted:#637067;
+  --line:#e2e7e0;
+  --red:#b8322c;
+  --red-soft:#fdf0ef;
+  --shadow:0 2px 10px rgba(20,40,28,.05);
+  --radius:16px;
 }
-function fill(){const i=items.find(x=>x.id==$('edit').value);$('name').value=i?.name||'';$('unit').value=i?.unit||'pcs';$('price').value=i?.price||'';$('cost').value=costs.find(x=>x.item_id==i?.id)?.cost??'';$('add').value=''}
-async function run(btn,fn,args){btn.disabled=true;try{await q(db.rpc(fn,args));alert('ተመዝግቧል ✓');await load();return true}catch(e){return false}finally{btn.disabled=false}}
-const val=i=>$(i).value.trim()===''?null:Number($(i).value);
-$('in').onclick=async()=>{await q(db.auth.signInWithPassword({email:$('email').value.trim(),password:$('pass').value}));$('pass').value='';load()};
-$('out').onclick=async()=>{await db.auth.signOut();load()};
-$('edit').onchange=fill;
-$('sell').onclick=async e=>{if(await run(e.target,'alm_sell',{p_item:val('prod'),p_qty:val('qty'),p_paid:val('paid'),p_customer:$('cust').value,p_phone:$('phone').value}))for(const i of ['qty','paid','cust','phone'])$(i).value=''};
-$('save').onclick=e=>run(e.target,'alm_save_item',{p_id:val('edit'),p_name:$('name').value,p_unit:$('unit').value,p_price:val('price')??0,p_cost:val('cost')??0,p_add:val('add')??0});
-document.addEventListener('click',e=>{const d=e.target.dataset;
-  if(d.pay){const a=prompt('የከፈለው መጠን');if(a)run(e.target,'alm_pay',{p_debt:+d.pay,p_amount:+a})}
-  if(d.void&&confirm('ሽያጩ ይሰረዝ?'))run(e.target,'alm_void_sale',{p_sale:+d.void})});
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{
+  margin:0;
+  background:var(--bg);
+  font-family:system-ui,-apple-system,"Noto Sans Ethiopic","Segoe UI",sans-serif;
+  color:var(--ink);
+  line-height:1.45;
+  padding-bottom:32px;
+}
+header{
+  background:linear-gradient(135deg,var(--green),var(--green2));
+  color:#fff;
+  padding:18px 16px 24px;
+  border-radius:0 0 24px 24px;
+  box-shadow:0 6px 20px rgba(30,77,51,.18);
+}
+.top{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  max-width:920px;
+  margin:0 auto;
+}
+.brand{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  font-weight:800;
+  letter-spacing:.3px;
+}
+.logo{
+  background:var(--gold);
+  color:var(--green);
+  width:42px;
+  height:42px;
+  border-radius:12px;
+  display:grid;
+  place-items:center;
+  font-size:22px;
+  font-weight:900;
+  box-shadow:0 2px 8px rgba(0,0,0,.15);
+}
+.brand small{
+  display:block;
+  font-weight:400;
+  color:#d7e5da;
+  font-size:12px;
+  margin-top:1px;
+}
+.hero-text{
+  max-width:920px;
+  margin:14px auto 0;
+}
+h1{font-size:20px;margin:0 0 4px;font-weight:800}
+header p{margin:0;color:#dfece2;font-size:13px}
+
+main{
+  max-width:920px;
+  margin:-10px auto 0;
+  padding:0 14px;
+}
+.toolbar{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:8px 10px;
+  display:flex;
+  gap:8px;
+  align-items:center;
+  flex-wrap:wrap;
+  box-shadow:var(--shadow);
+  margin-bottom:14px;
+}
+.toolbar select{
+  width:auto;
+  min-width:110px;
+  padding:8px 10px;
+  margin-left:auto;
+  font-size:13px;
+}
+.pill{
+  font-size:11px;
+  font-weight:700;
+  padding:5px 10px;
+  border-radius:999px;
+  background:var(--green-soft);
+  color:var(--green);
+  white-space:nowrap;
+}
+.pill.red{background:var(--red-soft);color:var(--red)}
+.pill.gold{background:#fcf4d7;color:#6b5309}
+
+button,select,input{font:inherit}
+button{
+  border:0;
+  border-radius:11px;
+  padding:11px 16px;
+  background:var(--green);
+  color:#fff;
+  font-weight:650;
+  cursor:pointer;
+  transition:transform .08s ease,opacity .15s ease,background .15s ease;
+}
+button:active{transform:scale(.98)}
+button.secondary{background:var(--green-soft);color:var(--green)}
+button.gold{background:var(--gold);color:#1f3024}
+button.danger{background:var(--red-soft);color:var(--red)}
+button.mini{padding:7px 11px;font-size:12px;border-radius:9px}
+button.full{width:100%}
+button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+
+.grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+}
+.stat{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  padding:14px;
+  box-shadow:var(--shadow);
+}
+.stat small{display:block;color:var(--muted);font-size:12px;font-weight:500}
+.stat strong{display:block;font-size:21px;margin-top:6px;letter-spacing:-.2px;font-variant-numeric:tabular-nums}
+.stat.accent{border-color:#d8e6dc;background:linear-gradient(180deg,#fff,#f8fbf9)}
+.stat.debt-stat strong{color:var(--red)}
+
+.tabs{
+  display:flex;
+  gap:7px;
+  overflow:auto;
+  margin:14px 0 12px;
+  padding-bottom:2px;
+  scrollbar-width:none;
+}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{
+  white-space:nowrap;
+  background:var(--card);
+  color:var(--muted);
+  border:1px solid var(--line);
+  padding:10px 14px;
+  border-radius:12px;
+  font-size:13px;
+  font-weight:700;
+}
+.tabs button.active{
+  background:var(--green);
+  color:#fff;
+  border-color:var(--green);
+  box-shadow:0 3px 10px rgba(30,77,51,.18);
+}
+
+.panel{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  padding:16px;
+  margin-top:12px;
+  box-shadow:var(--shadow);
+}
+.panel-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-bottom:12px;
+}
+.panel h2{
+  font-size:16px;
+  margin:0;
+  font-weight:800;
+  color:var(--ink);
+}
+.panel-sub{
+  font-size:12px;
+  color:var(--muted);
+  margin:-6px 0 12px;
+}
+
+.actions{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:10px;
+}
+.action{
+  background:var(--green-soft);
+  color:var(--green);
+  text-align:left;
+  padding:14px;
+  border:1px solid #d9e7dc;
+  border-radius:14px;
+}
+.action b{display:block;font-size:14px;margin-bottom:3px}
+.action span{font-size:12px;color:var(--muted);font-weight:400}
+
+label{
+  display:block;
+  font-size:12.5px;
+  font-weight:600;
+  color:var(--muted);
+  margin:12px 0 5px;
+}
+input,select{
+  width:100%;
+  padding:11px 12px;
+  border:1.5px solid var(--line);
+  border-radius:11px;
+  background:#fff;
+  color:var(--ink);
+  font-size:14px;
+  outline:none;
+  transition:border-color .15s ease,box-shadow .15s ease;
+}
+input:focus,select:focus{
+  border-color:var(--green);
+  box-shadow:0 0 0 3px rgba(30,77,51,.1);
+}
+.searchbox{
+  font-size:15px;
+  padding:12px 14px;
+  border:2px solid #d2e0d5;
+  background:#fbfdfb;
+}
+.formgrid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+}
+@media(max-width:480px){
+  .formgrid{grid-template-columns:1fr}
+}
+
+.tablewrap{overflow:auto;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{
+  text-align:left;
+  padding:10px 8px;
+  border-bottom:1px solid var(--line);
+  white-space:nowrap;
+}
+th{
+  color:var(--muted);
+  font-weight:700;
+  font-size:12px;
+  background:#f8faf8;
+}
+tbody tr:last-child td{border-bottom:0}
+.hidden{display:none!important}
+.muted{color:var(--muted);font-size:12px}
+.empty{
+  color:var(--muted);
+  font-size:13px;
+  padding:18px 12px;
+  text-align:center;
+  background:#fafbf9;
+  border:1px dashed var(--line);
+  border-radius:12px;
+}
+.notice{
+  padding:12px 14px;
+  background:#fff9e6;
+  border:1px solid #f0dfaa;
+  border-radius:12px;
+  color:#6a5312;
+  font-size:12.5px;
+  margin-top:12px;
+}
+.duplicate-notice{
+  margin-top:8px;
+  padding:11px 12px;
+  border:1px solid #efdaa0;
+  border-radius:11px;
+  background:#fff8e5;
+  color:#624f18;
+  font-size:12.5px;
+}
+.duplicate-notice.error{
+  border-color:#e8b3b0;
+  background:var(--red-soft);
+  color:#7a221e;
+}
+.duplicate-notice button{margin:8px 6px 0 0}
+
+.subtabs{
+  display:flex;
+  gap:6px;
+  background:#eef2ee;
+  padding:5px;
+  border-radius:13px;
+  margin-bottom:12px;
+}
+.subtabs button{
+  flex:1;
+  background:transparent;
+  color:var(--muted);
+  padding:9px 8px;
+  border-radius:9px;
+  font-size:12.5px;
+  font-weight:700;
+  white-space:nowrap;
+}
+.subtabs button.active{
+  background:#fff;
+  color:var(--green);
+  box-shadow:0 2px 6px rgba(0,0,0,.06);
+}
+
+.debt-list{
+  display:grid;
+  gap:10px;
+  margin-top:10px;
+}
+.debt-card{
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:13px;
+  background:#fbfdfb;
+}
+.debt-card.settled{
+  background:#f8faf8;
+  opacity:.85;
+}
+.debt-card-top{
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-start;
+  gap:10px;
+}
+.debt-name{
+  font-size:15px;
+  font-weight:800;
+  color:var(--ink);
+  margin:0;
+}
+.debt-meta{
+  font-size:12px;
+  color:var(--muted);
+  margin-top:2px;
+}
+.debt-balance{
+  text-align:right;
+  font-variant-numeric:tabular-nums;
+}
+.debt-balance small{
+  display:block;
+  font-size:11px;
+  color:var(--muted);
+}
+.debt-balance strong{
+  font-size:17px;
+  font-weight:800;
+  color:var(--red);
+}
+.debt-card.settled .debt-balance strong{color:var(--green)}
+.debt-stats{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:6px;
+  margin-top:10px;
+  padding-top:10px;
+  border-top:1px solid var(--line);
+  font-size:12px;
+}
+.debt-stats div span{display:block;color:var(--muted);font-size:11px}
+.debt-stats div b{font-variant-numeric:tabular-nums}
+.debt-actions{
+  display:flex;
+  gap:8px;
+  margin-top:10px;
+  flex-wrap:wrap;
+}
+.debt-actions button{flex:1;min-width:90px}
+
+.resultcard{
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:13px;
+  margin:10px 0;
+  background:#fbfcfa;
+}
+.resultcard h3{
+  margin:0 0 8px;
+  font-size:15px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.resultgrid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+}
+.metric{
+  background:var(--green-soft);
+  border-radius:10px;
+  padding:9px;
+}
+.metric small{display:block;color:var(--muted);font-size:11px}
+.metric strong{display:block;margin-top:2px;font-size:15px;font-variant-numeric:tabular-nums}
+.act-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.balance{font-weight:800;color:var(--red)}
+
+.qtycombo{display:flex;align-items:stretch;gap:0}
+.qtycombo input{
+  border-radius:11px 0 0 11px;
+  min-width:0;
+  flex:0 0 110px;
+  width:110px;
+  font-variant-numeric:tabular-nums;
+}
+.qtyprice{
+  display:flex;
+  flex:1 1 auto;
+  min-width:0;
+  align-items:center;
+  justify-content:center;
+  padding:0 8px;
+  background:var(--green-soft);
+  color:var(--green);
+  border-top:1.5px solid var(--line);
+  border-bottom:1.5px solid var(--line);
+  font-size:12.5px;
+  font-weight:800;
+  white-space:nowrap;
+}
+.qtytoggle{
+  border-radius:0 11px 11px 0;
+  padding:0 15px;
+  background:var(--green-soft);
+  color:var(--green);
+  border:1.5px solid var(--line);
+  border-left:0;
+  font-size:18px;
+}
+.qtyoptions{
+  max-height:220px;
+  overflow:auto;
+  border:1px solid var(--line);
+  border-radius:11px;
+  background:#fff;
+  margin-top:6px;
+  box-shadow:0 8px 24px rgba(0,0,0,.08);
+}
+.qtyoptions button{
+  display:flex;
+  width:100%;
+  justify-content:space-between;
+  gap:8px;
+  text-align:left;
+  border-radius:0;
+  background:#fff;
+  color:var(--ink);
+  border-bottom:1px solid var(--line);
+  padding:11px 12px;
+  font-weight:500;
+}
+.qtyoptions button:last-child{border-bottom:0}
+.qtyoptions button:active{background:var(--green-soft)}
+.qtyoptions small{color:var(--muted);white-space:nowrap}
+
+.toast{
+  position:fixed;
+  left:50%;
+  bottom:20px;
+  transform:translateX(-50%) translateY(20px);
+  background:#1c3d2a;
+  color:#fff;
+  padding:11px 18px;
+  border-radius:999px;
+  font-size:13px;
+  font-weight:650;
+  box-shadow:0 8px 24px rgba(0,0,0,.22);
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .2s ease,transform .2s ease;
+  z-index:999;
+  white-space:nowrap;
+}
+.toast.show{
+  opacity:1;
+  transform:translateX(-50%) translateY(0);
+}
+footer{
+  text-align:center;
+  color:var(--muted);
+  font-size:11.5px;
+  padding:22px 12px 6px;
+}
+@media(min-width:680px){
+  .grid{grid-template-columns:repeat(4,1fr)}
+  .actions{grid-template-columns:repeat(3,1fr)}
+}
+</style>
+</head>
+<body>
+<div id="login" class="panel" style="max-width:420px;margin:40px auto"><h2>ALM Market</h2><label>ኢሜይል</label><input id="email" type="email"><label>ፓስወርድ</label><input id="pass" type="password"><button id="signin" class="full" style="margin-top:12px">ግባ</button></div>
+<header class="hidden">
+  <div class="top">
+    <div class="brand">
+      <div class="logo">A</div>
+      <div>ALM MARKET<small>Management</small></div>
+    </div>
+    <button class="secondary mini" id="langBtn" style="background:#fff;color:var(--green)">English</button>
+  </div>
+  <div class="hero-text">
+    <h1 id="welcome">እንኳን ወደ ALM Market በደህና መጡ!</h1>
+    <p id="sub">የዕቃ፣ ሽያጭ እና ዱቤ መዝገብ</p>
+  </div>
+</header>
+
+<main class="hidden">
+  <div class="toolbar">
+    <span class="pill" id="rolePill">Admin Demo</span>
+    <button class="danger mini" id="logout">ውጣ</button>
+    <select id="role" class="hidden"><option value="admin">Admin</option><option value="staff">Staff</option></select>
+  </div>
+
+  <div class="grid">
+    <div class="stat accent"><small id="salesLabel">የዛሬ ሽያጭ</small><strong id="salesTotal">0 Br</strong></div>
+    <div class="stat" id="profitStat"><small id="profitLabel">ትርፍ (Admin)</small><strong id="profitTotal">0 Br</strong></div>
+    <div class="stat"><small id="stockLabel">የዕቃ አይነት</small><strong id="stockCount">0</strong></div>
+    <div class="stat debt-stat"><small id="debtLabel">ጠቅላላ ቀሪ ዱቤ</small><strong id="debtTotal">0 Br</strong></div>
+  </div>
+
+  <div class="tabs">
+    <button class="active" data-tab="home" id="tabHome">ዋና ገጽ</button>
+    <button data-tab="products" id="tabProducts">ዕቃዎች</button>
+    <button data-tab="sell" id="tabSell">ሽያጭ</button>
+    <button data-tab="debts" id="tabDebts">ዱቤ</button>
+    <button data-tab="search" id="tabSearch">🔎 ሰርች</button>
+  </div>
+
+  <!-- HOME -->
+  <section id="home">
+    <div class="panel">
+      <h2 id="quickTitle">ፈጣን አገልግሎቶች</h2>
+      <div class="actions">
+        <button class="action" data-go="sell"><b id="qa2">🛒 ሽያጭ መመዝገብ</b><span id="qa2s">በጥሬ ገንዘብ ወይም በዱቤ</span></button>
+        <button class="action" data-go="debts"><b id="qa3">▤ የዱቤ መዝገብ</b><span id="qa3s">ደንበኛ፣ ክፍያ እና ሰርዝ</span></button>
+        <button class="action" data-go="products"><b id="qa1">＋ ዕቃ መመዝገብ</b><span id="qa1s">የዕቃ ስም፣ ዋጋና ክምችት</span></button>
+      </div>
+    </div>
+    <div class="notice" id="offlineNote">መረጃው በደመና ዳታቤዝ ላይ ይቀመጣል።</div>
+  </section>
+
+  <!-- PRODUCTS -->
+  <section id="products" class="hidden">
+    <div class="panel">
+      <h2 id="productTitle">አዲስ ዕቃ መመዝገብ</h2>
+      <div class="formgrid">
+        <div>
+          <label id="nameLab">የዕቃ ስም</label>
+          <input id="pname" placeholder="ለምሳሌ ስኳር" autocomplete="off">
+          <div id="productDuplicateNotice" class="duplicate-notice hidden" aria-live="polite"></div>
+        </div>
+        <div><label id="unitLab">መለኪያ</label><select id="punit"><option>pcs</option><option>kg</option><option>liter</option><option>packet</option><option>box</option></select></div>
+        <div><label id="costLab">የግዢ ዋጋ (Admin ብቻ)</label><input id="pcost" type="number" min="0" step="any" placeholder="0"></div>
+        <div><label id="priceLab">የመሸጫ ዋጋ</label><input id="pprice" type="number" min="0" step="any" placeholder="0"></div>
+        <div><label id="qtyLab">የመጀመሪያ ብዛት</label><input id="pqty" type="number" min="0" step="any" value="0"></div>
+      </div>
+      <button id="addProduct" style="margin-top:14px">ዕቃ ጨምር</button>
+    </div>
+
+    <div class="panel" id="stockInPanel">
+      <h2 id="stockInTitle">አዲስ የገባ ዕቃ መመዝገብ / ዋጋ ማሻሻል (Admin)</h2>
+      <div class="formgrid">
+        <div><label id="stockInProductLab">ዕቃ ምረጥ</label><select id="stockInProduct"></select></div>
+        <div><label id="stockInQtyLab">የገባው መጠን</label><input id="stockInQty" type="number" min="0" step="any" placeholder="0"></div>
+        <div><label id="stockInCostLab">አዲስ የግዢ ዋጋ (አማራጭ)</label><input id="stockInCost" type="number" min="0" step="any" placeholder="ያለው ይቀመጣል"></div>
+        <div><label id="stockInPriceLab">አዲስ የመሸጫ ዋጋ (አማራጭ)</label><input id="stockInPrice" type="number" min="0" step="any" placeholder="ያለው ይቀመጣል"></div>
+      </div>
+      <button id="addStock" class="secondary" style="margin-top:14px">ወደ ክምችት ጨምር / ዋጋ አዘምን</button>
+      <p class="muted" id="stockInHint" style="margin:8px 0 0">የገባው መጠን አሁን ካለው ቀሪ ዕቃ ላይ ይደመራል፤ ዋጋ ከጨመረ ወይም ከቀነሰ ከላይ ማሻሻል ትችላለህ።</p>
+    </div>
+
+    <div class="panel">
+      <h2 id="listTitle">የዕቃ ዝርዝር</h2>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th id="thName">ዕቃ</th><th id="thPrice">መሸጫ ዋጋ</th><th id="thQty">ቀሪ ክምችት</th><th id="thCost">ግዢ</th></tr></thead>
+          <tbody id="productRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- SELL -->
+  <section id="sell" class="hidden">
+    <div class="panel">
+      <h2 id="sellTitle">ሽያጭ መመዝገብ</h2>
+      <label id="sellSearchLab">የሚሸጠውን ዕቃ ፈልግ</label>
+      <input id="sellProductSearch" class="searchbox" type="search" placeholder="ለምሳሌ ስኳር፣ ቡና..." autocomplete="off">
+      <label id="chooseProduct">ዕቃ ምረጥ</label>
+      <select id="sellProduct"></select>
+      <div class="formgrid">
+        <div>
+          <label id="sellUnitLab">የሚሸጥበት መጠን</label>
+          <div class="qtycombo">
+            <input id="sellUnit" type="text" inputmode="decimal" autocomplete="off" placeholder="መጠን / ቀስቱን ንካ">
+            <span id="sellInlineTotal" class="qtyprice">0 Br</span>
+            <button type="button" id="sellUnitToggle" class="qtytoggle" aria-label="Show quantity options">▾</button>
+          </div>
+          <div id="sellUnitOptions" class="qtyoptions hidden"></div>
+        </div>
+        <div>
+          <label id="payLab">የክፍያ አይነት</label>
+          <select id="payType"><option value="cash">Cash / በጥሬ ገንዘብ</option><option value="credit">Credit / ዱቤ</option></select>
+        </div>
+      </div>
+      <div id="customerWrap" class="hidden">
+        <label id="customerLab">የደንበኛ ስም</label>
+        <input id="customer" list="customerSuggestions" placeholder="ስም">
+        <datalist id="customerSuggestions"></datalist>
+        <div id="saleDuplicateNotice" class="duplicate-notice hidden" aria-live="polite"></div>
+        <label id="phoneLab">ስልክ (አማራጭ)</label>
+        <input id="phone" type="tel" inputmode="tel" placeholder="09...">
+      </div>
+      <p class="muted" id="saleTotalPreview" style="margin:12px 0 8px;font-weight:700;color:var(--green)">ጠቅላላ ዋጋ: 0 Br</p>
+      <button id="recordSale" class="full">ሽያጭ መዝግብ</button>
+    </div>
+
+    <div class="panel">
+      <h2 id="recentTitle">የቅርብ ጊዜ ሽያጮች</h2>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>ዕቃ</th><th>መጠን</th><th>ዋጋ</th><th>ጠቅላላ</th><th>አይነት</th><th>ቀን / ሰዓት</th><th></th></tr></thead>
+          <tbody id="saleRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- DEBTS -->
+  <section id="debts" class="hidden">
+    <div class="subtabs">
+      <button type="button" class="active" data-dtab="dList" id="dtabList">📋 ዱቤዎች</button>
+      <button type="button" data-dtab="dPay" id="dtabPay">💵 ክፍያ መዝግብ</button>
+      <button type="button" data-dtab="dNew" id="dtabNew">➕ አዲስ ደንበኛ</button>
+    </div>
+
+    <div id="dList" class="panel" style="margin-top:0">
+      <div class="panel-head">
+        <h2 id="debtTitle">የደንበኛ ዱቤዎች</h2>
+        <span class="pill red" id="activeDebtCountPill">0</span>
+      </div>
+      <input id="debtSearch" class="searchbox" type="search" placeholder="በስም ወይም በስልክ ፈልግ..." autocomplete="off">
+      <div class="debt-actions" style="margin-top:10px">
+        <button type="button" class="secondary mini" id="filterUnpaid">ያልተከፈሉ ብቻ</button>
+        <button type="button" class="secondary mini" id="filterAll">ሁሉንም አሳይ (ታሪክ)</button>
+      </div>
+      <div id="debtCards" class="debt-list"></div>
+    </div>
+
+    <div id="dPay" class="panel hidden" style="margin-top:0">
+      <h2 id="payDebtTitle">የዱቤ ክፍያ መመዝገብ</h2>
+      <p class="panel-sub" id="payDebtSub">ደንበኛውን ምረጥና የከፈለውን መጠን አስገባ።</p>
+      <label id="debtCustomerLab">ደንበኛ</label>
+      <select id="debtCustomer"></select>
+      <div id="selectedDebtInfo" class="notice hidden" style="margin-top:10px"></div>
+      <label id="amountLab">የከፈለው መጠን (Br)</label>
+      <input id="debtAmount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0">
+      <div class="debt-actions" style="margin-top:10px">
+        <button type="button" class="secondary mini" id="fillFullDebt">ሙሉውን ክፈል</button>
+      </div>
+      <button id="addPayment" class="full" style="margin-top:14px">ክፍያ መዝግብ</button>
+    </div>
+
+    <div id="dNew" class="panel hidden" style="margin-top:0">
+      <h2 id="newCustomerTitle">አዲስ የዱቤ ደንበኛ መመዝገብ</h2>
+      <p class="panel-sub" id="customerRegHint">ደንበኛውን አንድ ጊዜ መዝግብ፤ በኋላ በዱቤ ሽያጭ ጊዜ በቀላሉ መምረጥ ትችላለህ።</p>
+      <div class="formgrid">
+        <div>
+          <label id="newCustomerNameLab">የደንበኛ ሙሉ ስም</label>
+          <input id="newCustomerName" placeholder="ስም አስገባ" autocomplete="name">
+          <div id="duplicateCustomerNotice" class="duplicate-notice hidden" aria-live="polite"></div>
+        </div>
+        <div>
+          <label id="newCustomerPhoneLab">ስልክ ቁጥር</label>
+          <input id="newCustomerPhone" type="tel" inputmode="tel" placeholder="09..." autocomplete="tel">
+        </div>
+      </div>
+      <div class="formgrid">
+        <div>
+          <label id="newCustomerDebtLab">የመጀመሪያ ዱቤ (Br) — አማራጭ</label>
+          <input id="newCustomerDebt" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0">
+        </div>
+        <div>
+          <label id="newCustomerNoteLab">ማስታወሻ (አማራጭ)</label>
+          <input id="newCustomerNote" placeholder="አድራሻ ወይም ሌላ">
+        </div>
+      </div>
+      <button id="registerCustomer" class="full" style="margin-top:14px">ደንበኛ መዝግብ</button>
+
+      <div style="margin-top:20px;padding-top:14px;border-top:1px solid var(--line)">
+        <h2 id="registeredCustomersTitle" style="font-size:14.5px;margin-bottom:8px">የተመዘገቡ ደንበኞች</h2>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th id="regNameHead">ደንበኛ</th><th id="regPhoneHead">ስልክ</th><th id="regNoteHead">ማስታወሻ</th></tr></thead>
+            <tbody id="registeredCustomerRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- GLOBAL SEARCH -->
+  <section id="search" class="hidden">
+    <div class="panel">
+      <h2 id="searchTitle">ዕቃ / ደንበኛ መፈለጊያ</h2>
+      <input id="globalSearch" class="searchbox" type="search" placeholder="ለምሳሌ ቡና፣ ስኳር ወይም የደንበኛ ስም..." autocomplete="off">
+      <p class="muted" id="searchHint" style="margin:8px 0">የዕቃ ስም ወይም የደንበኛ ስም ፈልግ።</p>
+      <div id="searchResults"><div class="empty">ለመፈለግ የዕቃ ወይም የደንበኛ ስም አስገባ።</div></div>
+    </div>
+  </section>
+
+  <footer>ALM Market • Management v4.0</footer>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script src="./config.js?v=5"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let lang='am', role='admin', debtFilter='unpaid', toastTimer=null;
+const sb=supabase.createClient(ALM_CONFIG.SUPABASE_URL,ALM_CONFIG.SUPABASE_ANON_KEY);
+let db={products:[],sales:[],debts:[],customers:[],payments:[]};
+db.customers=db.customers||[];
+db.debts=db.debts||[];
+db.sales=db.sales||[];
+db.products=db.products||[];
+
+const words={
+am:{
+  welcome:'እንኳን ወደ ALM Market በደህና መጡ!',
+  sub:'የዕቃ፣ ሽያጭ እና ዱቤ መዝገብ',
+  sales:'የዛሬ ሽያጭ',profit:'ትርፍ (Admin)',stock:'የዕቃ አይነት',debt:'ጠቅላላ ቀሪ ዱቤ',
+  home:'ዋና ገጽ',products:'ዕቃዎች',sell:'ሽያጭ',debts:'ዱቤ',search:'🔎 ሰርች',
+  quick:'ፈጣን አገልግሎቶች',
+  add:'＋ ዕቃ መመዝገብ',addSub:'የዕቃ ስም፣ ዋጋና ክምችት',
+  sellQuick:'🛒 ሽያጭ መመዝገብ',sellSub:'በጥሬ ገንዘብ ወይም በዱቤ',
+  debtQuick:'▤ የዱቤ መዝገብ',debtSub:'ደንበኛ፣ ክፍያ እና ሰርዝ',
+  productTitle:'አዲስ ዕቃ መመዝገብ',name:'የዕቃ ስም',unit:'መለኪያ',cost:'የግዢ ዋጋ (Admin ብቻ)',
+  price:'የመሸጫ ዋጋ',qty:'የመጀመሪያ ብዛት',addBtn:'ዕቃ ጨምር',list:'የዕቃ ዝርዝር',
+  stockInTitle:'አዲስ የገባ ዕቃ መመዝገብ / ዋጋ ማሻሻል (Admin)',stockInProduct:'ዕቃ ምረጥ',stockInQty:'የገባው መጠን',
+  stockInCost:'አዲስ የግዢ ዋጋ (አማራጭ)',stockInPrice:'አዲስ የመሸጫ ዋጋ (አማራጭ)',
+  addStock:'ወደ ክምችት ጨምር / ዋጋ አዘምን',stockInHint:'የገባው መጠን አሁን ካለው ቀሪ ዕቃ ላይ ይደመራል፤ ዋጋ ከጨመረ ወይም ከቀነሰ ከላይ ማሻሻል ትችላለህ።',
+  saleTitle:'ሽያጭ መመዝገብ',choose:'ዕቃ ምረጥ',sellSearch:'የሚሸጠውን ዕቃ ፈልግ',
+  sellSearchPlaceholder:'ለምሳሌ ስኳር፣ ቡና...',qty2:'የሚሸጥበት መጠን',pay:'የክፍያ አይነት',
+  customer:'የደንበኛ ስም',phone:'ስልክ (አማራጭ)',record:'ሽያጭ መዝግብ',recent:'የቅርብ ጊዜ ሽያጮች',
+  debtTitle:'የደንበኛ ዱቤዎች',payDebt:'የዱቤ ክፍያ መመዝገብ',payDebtSub:'ደንበኛውን ምረጥና የከፈለውን መጠን አስገባ።',
+  amount:'የከፈለው መጠን (Br)',payment:'ክፍያ መዝግብ',fillFull:'ሙሉውን ክፈል',
+  dtabList:'📋 ዱቤዎች',dtabPay:'💵 ክፍያ መዝግብ',dtabNew:'➕ አዲስ ደንበኛ',
+  filterUnpaid:'ያልተከፈሉ ብቻ',filterAll:'ሁሉንም አሳይ (ታሪክ)',
+  newCustomerTitle:'አዲስ የዱቤ ደንበኛ መመዝገብ',customerRegHint:'ደንበኛውን አንድ ጊዜ መዝግብ፤ በኋላ በዱቤ ሽያጭ ጊዜ በቀላሉ መምረጥ ትችላለህ።',
+  newCustomerName:'የደንበኛ ሙሉ ስም',newCustomerPhone:'ስልክ ቁጥር',newCustomerDebt:'የመጀመሪያ ዱቤ (Br) — አማራጭ',
+  newCustomerNote:'ማስታወሻ (አማራጭ)',regBtn:'ደንበኛ መዝግብ',regTitle:'የተመዘገቡ ደንበኞች',
+  searchTitle:'ዕቃ / ደንበኛ መፈለጊያ',searchHint:'የዕቃ ስም ወይም የደንበኛ ስም ፈልግ።',
+  saved:'ተመዝግቧል ✓',deleted:'ተሰርዟል',noProducts:'እስካሁን ዕቃ አልተመዘገበም',
+  noSales:'ሽያጭ የለም',noDebts:'ዱቤ የለም',
+  offline:'መረጃው በደመና ዳታቤዝ ላይ ይቀመጣል። ለመመዝገብ ኢንተርኔት ያስፈልጋል።'
+},
+en:{
+  welcome:'Welcome to ALM Market!',
+  sub:'Inventory, sales and credit records',
+  sales:"Today's sales",profit:'Profit (Admin)',stock:'Product types',debt:'Outstanding credit',
+  home:'Dashboard',products:'Products',sell:'Sales',debts:'Credit',search:'🔎 Search',
+  quick:'Quick actions',
+  add:'＋ Add product',addSub:'Product name, prices & stock',
+  sellQuick:'🛒 Record a sale',sellSub:'Cash or credit sale',
+  debtQuick:'▤ Credit records',debtSub:'Customers, payments & delete',
+  productTitle:'Add product',name:'Product name',unit:'Unit',cost:'Purchase cost (Admin only)',
+  price:'Selling price',qty:'Opening stock',addBtn:'Add product',list:'Product list',
+  stockInTitle:'Receive new stock / Update price (Admin)',stockInProduct:'Choose product',stockInQty:'Received quantity',
+  stockInCost:'New purchase cost (optional)',stockInPrice:'New selling price (optional)',
+  addStock:'Add stock / Update price',stockInHint:'Received quantity is added to current stock. You can also update prices if changed.',
+  saleTitle:'Record a sale',choose:'Choose product',sellSearch:'Search for an item to sell',
+  sellSearchPlaceholder:'For example: sugar, coffee...',qty2:'Sale quantity',pay:'Payment type',
+  customer:'Customer name',phone:'Phone (optional)',record:'Record sale',recent:'Recent sales',
+  debtTitle:'Customer credits',payDebt:'Record credit payment',payDebtSub:'Select customer and enter payment amount.',
+  amount:'Payment amount (Br)',payment:'Save payment',fillFull:'Fill full balance',
+  dtabList:'📋 Debts',dtabPay:'💵 Pay Debt',dtabNew:'➕ New Customer',
+  filterUnpaid:'Unpaid only',filterAll:'Show all (history)',
+  newCustomerTitle:'Register credit customer',customerRegHint:'Register once and pick easily during credit sales.',
+  newCustomerName:'Full name',newCustomerPhone:'Phone number',newCustomerDebt:'Opening debt (Br) — optional',
+  newCustomerNote:'Note (optional)',regBtn:'Register customer',regTitle:'Registered customers',
+  searchTitle:'Product / Customer search',searchHint:'Search by product or customer name.',
+  saved:'Saved ✓',deleted:'Deleted',noProducts:'No products yet',
+  noSales:'No sales yet',noDebts:'No credit records',
+  offline:'This is a local demo. Data is stored only on this device. Cloud database and secure auth are needed for multi-device use.'
+}};
+
+function t(k){return words[lang][k]||k}
+function money(n){return (Number(n)||0).toLocaleString()+' Br'}
+function round2(n){return Math.round((Number(n)+Number.EPSILON)*100)/100}
+function round6(n){return Math.round((Number(n)+Number.EPSILON)*1e6)/1e6}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function norm(v){return String(v||'').trim().replace(/\s+/g,' ').toLocaleLowerCase()}
+function debtBalance(d){return Math.max(0,round2(Number(d.total||0)-Number(d.paid||0)))}
+function findDebtByName(name){return db.debts.find(d=>norm(d.customer)===norm(name))}
+function findCustomerByName(name){return db.customers.find(c=>norm(c.name)===norm(name))}
+function findProductByName(name){return db.products.find(p=>norm(p.name)===norm(name))}
+function toast(msg){
+  const el=$('toast');el.textContent=msg;el.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2400);
+}
+
+function showProductDuplicateNotice(name){
+  const box=$('productDuplicateNotice');
+  if(!box)return;
+  const clean=norm(name);
+  if(!clean){
+    box.classList.add('hidden');
+    box.innerHTML='';
+    box.classList.remove('error');
+    $('addProduct').disabled=(role!=='admin');
+    return;
+  }
+  const exact=findProductByName(name);
+  const similar=db.products.filter(p=>norm(p.name).includes(clean)&&norm(p.name)!==clean);
+  if(exact){
+    box.classList.remove('hidden');
+    box.classList.add('error');
+    box.innerHTML=
+      (lang==='am'
+        ? `<b>⚠️ «${esc(exact.name)}» ቀድሞ ተመዝግቧል!</b><br>ቀሪ ክምችት: <b>${Number(exact.qty.toFixed(3))} ${esc(exact.unit)}</b> • የመሸጫ ዋጋ: <b>${money(exact.price)}</b> • ግዢ: <b>${money(exact.cost)}</b><br>ተመሳሳይ ስም ማስቀመጥ አይፈቀድም። ጥራቱ የተለየ ከሆነ ለምሳሌ <b>«${esc(exact.name)} 1ኛ»</b> ወይም <b>«${esc(exact.name)} 2ኛ»</b> ብለህ ጻፍ።`
+        : `<b>⚠️ "${esc(exact.name)}" already exists!</b><br>Stock: <b>${Number(exact.qty.toFixed(3))} ${esc(exact.unit)}</b> • Price: <b>${money(exact.price)}</b> • Cost: <b>${money(exact.cost)}</b><br>Duplicate names are blocked. For different quality use e.g. <b>"${esc(exact.name)} 1"</b> or <b>"${esc(exact.name)} 2"</b>.`) +
+      `<br><button type="button" class="secondary mini" data-jump-stock="${exact.id}">${lang==='am'?'📦 ክምችት ጨምር / ዋጋ አሻሽል':'📦 Add stock / Update price'}</button>`;
+    $('addProduct').disabled=true;
+    return;
+  }
+  $('addProduct').disabled=(role!=='admin');
+  box.classList.remove('error');
+  if(similar.length){
+    box.classList.remove('hidden');
+    box.innerHTML=`<b>${lang==='am'?'ተመሳሳይ የተመዘገቡ ዕቃዎች:':'Similar existing products:'}</b> `+
+      similar.slice(0,3).map(p=>`${esc(p.name)} (${money(p.price)})`).join('፣ ');
+  }else{
+    box.classList.add('hidden');
+    box.innerHTML='';
+  }
+}
+
+function jumpToStockUpdate(productId){
+  const sel=$('stockInProduct');
+  if(sel && [...sel.options].some(o=>String(o.value)===String(productId))){
+    sel.value=String(productId);
+    const p=db.products.find(x=>String(x.id)===String(productId));
+    if(p){
+      $('stockInCost').placeholder=money(p.cost);
+      $('stockInPrice').placeholder=money(p.price);
+    }
+    $('stockInPanel')?.scrollIntoView({behavior:'smooth',block:'center'});
+    $('stockInQty')?.focus();
+  }
+}
+
+function ethiopianDateTime(value){
+  const d=new Date(value);if(isNaN(d))return '—';
+  const locale=lang==='am'?'am-ET-u-ca-ethiopic-nu-latn':'en-ET-u-ca-ethiopic-nu-latn';
+  const date=new Intl.DateTimeFormat(locale,{timeZone:'Africa/Addis_Ababa',day:'numeric',month:'long',year:'numeric'}).format(d);
+  const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Addis_Ababa',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d);
+  const get=k=>parts.find(x=>x.type===k)?.value||'00';
+  const h24=Number(get('hour')),min=get('minute'),etH=((h24+6)%12)||12;
+  const period=h24>=6&&h24<18?(lang==='am'?'ቀን':'Day'):(lang==='am'?'ሌሊት':'Night');
+  return `${date} • ${etH}:${min} ${period}`;
+}
+
+function tab(name){
+  document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));
+  $(name).classList.remove('hidden');
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
+}
+function dtab(name){
+  ['dList','dPay','dNew'].forEach(id=>$(id).classList.toggle('hidden',id!==name));
+  document.querySelectorAll('[data-dtab]').forEach(b=>b.classList.toggle('active',b.dataset.dtab===name));
+  if(name==='dPay')updateSelectedDebtInfo();
+}
+
+function unitOptions(unit){
+  if(unit==='kg')return [{label:'1/8 kg (እሩብ ግማሽ)',value:0.125},{label:'1/4 kg (እሩብ)',value:0.25},{label:'1/2 kg (ግማሽ)',value:0.5},...Array.from({length:100},(_,i)=>({label:(i+1)+' kg',value:i+1}))];
+  if(unit==='liter')return [...[10,15,20,25,30,50,100,250,500].map(ml=>({label:ml+' ml',value:ml/1000})),...Array.from({length:100},(_,i)=>({label:(i+1)+' liter',value:i+1}))];
+  const n=unit==='pcs'?'pcs':unit==='packet'?'packet':'box';
+  return Array.from({length:100},(_,i)=>({label:(i+1)+' '+n,value:i+1}));
+}
+function renderSellProductOptions(query=''){
+  const sel=$('sellProduct'),prev=sel.value,q=norm(query);
+  const matches=db.products.filter(p=>!q||norm(p.name).includes(q));
+  sel.innerHTML=matches.map(p=>`<option value="${p.id}">${esc(p.name)} — ${money(p.price)} / ${esc(p.unit)} (${Number(p.qty.toFixed(3))} ${esc(p.unit)} ${lang==='am'?'ቀሪ':'left'})</option>`).join('');
+  if(matches.some(p=>String(p.id)===String(prev)))sel.value=prev;else if(matches.length)sel.selectedIndex=0;
+  updateSaleOptions();
+}
+function updateSaleOptions(){
+  const p=db.products.find(x=>x.id==$('sellProduct').value),box=$('sellUnitOptions');
+  if(!p){box.innerHTML='';$('sellUnit').value='';updateSalePreview();return;}
+  box.innerHTML=unitOptions(p.unit).map(o=>`<button type="button" data-qty="${o.value}" data-label="${esc(o.label)}"><span>${esc(o.label)}</span><small>${money(p.price*o.value)}</small></button>`).join('');
+  updateSalePreview();
+}
+function parseSaleQuantity(raw){
+  const p=db.products.find(x=>x.id==$('sellProduct').value);if(!p)return 0;
+  const m=String(raw||'').trim().toLowerCase().replace(/,(?=\d{3}(\D|$))/g,'').replace(',','.').match(/^(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+))?\s*([^\d\s]*)$/);
+  if(!m)return 0;
+  const u={kg:{kg:1,g:.001,'ኪሎ':1,'ግራም':.001},liter:{liter:1,l:1,ml:.001,'ሊትር':1}}[p.unit]||{[p.unit]:1};
+  const n=m[1]/(m[2]||1)*(m[3]?u[m[3]]||0:1);
+  return isFinite(n)?round6(n):0;
+}
+function updateSalePreview(){
+  const p=db.products.find(x=>x.id==$('sellProduct').value),raw=$('sellUnit').value.trim(),qty=p?parseSaleQuantity(raw):0;
+  const total=p?round2(qty*p.price):0;
+  $('saleTotalPreview').textContent=p?`${lang==='am'?'ጠቅላላ ዋጋ':'Total'}: ${raw||'0'} × ${money(p.price)} = ${money(total)}`:`${lang==='am'?'ጠቅላላ ዋጋ':'Total'}: 0 Br`;
+  $('sellInlineTotal').textContent=money(total);
+}
+
+function updateSelectedDebtInfo(){
+  const box=$('selectedDebtInfo'),sel=$('debtCustomer');
+  const d=db.debts.find(x=>String(x.id)===String(sel.value));
+  if(!d){box.classList.add('hidden');return;}
+  box.classList.remove('hidden');
+  box.innerHTML=`<b>${esc(d.customer)}</b> — ${lang==='am'?'ቀሪ ዱቤ':'Remaining'}: <b style="color:var(--red)">${money(debtBalance(d))}</b>`;
+}
+function selectDebtForPayment(id){
+  tab('debts');
+  dtab('dPay');
+  const sel=$('debtCustomer');
+  if(sel && [...sel.options].some(o=>String(o.value)===String(id))){
+    sel.value=String(id);
+    const d=db.debts.find(x=>String(x.id)===String(id));
+    if(d)$('debtAmount').value=String(debtBalance(d));
+    updateSelectedDebtInfo();
+  }
+}
+async function deleteDebtRecord(id){
+  if(role!=='admin')return alert('Admin ብቻ');
+  if(confirm('ይህ የዱቤ መዝገብ ይሰረዝ?'))await run('alm_del_debt',{p_debt:+id});
+}
+function renderDebtCards(){
+  const q=norm($('debtSearch').value);
+  const unpaidCount=db.debts.filter(d=>debtBalance(d)>0).length;
+  $('activeDebtCountPill').textContent=`${unpaidCount} ${lang==='am'?'ያልተከፈሉ':'open'}`;
+  $('filterUnpaid').className=debtFilter==='unpaid'?'gold mini':'secondary mini';
+  $('filterAll').className=debtFilter==='all'?'gold mini':'secondary mini';
+
+  let list=db.debts.slice().sort((a,b)=>{
+    const ba=debtBalance(a)>0?1:0,bb=debtBalance(b)>0?1:0;
+    if(ba!==bb)return bb-ba;
+    return new Date(b.lastActivity||b.createdAt||0)-new Date(a.lastActivity||a.createdAt||0);
+  });
+  if(debtFilter==='unpaid' && !q) list=list.filter(d=>debtBalance(d)>0);
+  if(q) list=list.filter(d=>norm(d.customer).includes(q)||norm(d.phone).includes(q));
+
+  if(!list.length){
+    $('debtCards').innerHTML=`<div class="empty">${q?(lang==='am'?'ይህ ስም ያለው ደንበኛ አልተገኘም።':'No matching customer found.'):t('noDebts')}</div>`;
+    return;
+  }
+  $('debtCards').innerHTML=list.map(d=>{
+    const bal=debtBalance(d),settled=bal<=0;
+    return `<div class="debt-card ${settled?'settled':''}">
+      <div class="debt-card-top">
+        <div>
+          <p class="debt-name">${esc(d.customer)}</p>
+          <div class="debt-meta">${d.phone?`📞 ${esc(d.phone)}`:(lang==='am'?'ስልክ የለም':'No phone')}${settled?` • <span style="color:var(--green);font-weight:700">${lang==='am'?'ተከፍሏል ✓':'Paid ✓'}</span>`:''}</div>
+        </div>
+        <div class="debt-balance">
+          <small>${lang==='am'?'ቀሪ ዱቤ':'Balance'}</small>
+          <strong>${money(bal)}</strong>
+        </div>
+      </div>
+      <div class="debt-stats">
+        <div><span>${lang==='am'?'ጠቅላላ ዱቤ':'Total'}</span><b>${money(d.total)}</b></div>
+        <div><span>${lang==='am'?'የከፈለው':'Paid'}</span><b>${money(d.paid)}</b></div>
+        <div><span>${lang==='am'?'ቀን':'Date'}</span><b>${d.createdAt?new Date(d.createdAt).toLocaleDateString():'—'}</b></div>
+      </div>
+      <div class="debt-actions">
+        ${!settled?`<button type="button" class="mini" data-pay-debt="${d.id}">${lang==='am'?'💵 ክፈል':'💵 Pay'}</button>`:''}
+        <button type="button" class="danger mini" data-del-debt="${d.id}">${lang==='am'?'🗑 ሰርዝ':'🗑 Delete'}</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function showDuplicateNotice(name,boxId){
+  const box=$(boxId);if(!box)return;
+  const clean=String(name||'').trim();
+  if(clean.length<2){box.classList.add('hidden');box.innerHTML='';return;}
+  const matches=db.debts.filter(d=>norm(d.customer).includes(norm(clean))&&debtBalance(d)>0);
+  if(!matches.length){box.classList.add('hidden');box.innerHTML='';return;}
+  box.classList.remove('hidden');
+  box.innerHTML=`<b>${lang==='am'?'ተመሳሳይ ስም ያለው ያልከፈለ ደንበኛ ተገኝቷል!':'Matching unpaid customer found!'}</b>`+
+    matches.slice(0,3).map(d=>`<div style="margin-top:6px"><b>${esc(d.customer)}</b> — <span class="balance">${money(debtBalance(d))}</span><br><button type="button" class="secondary mini" data-existing-debt="${d.id}">${lang==='am'?'ይህን ምረጥ':'Select'}</button></div>`).join('');
+}
+
+function searchRender(){
+  const q=norm($('globalSearch').value),out=$('searchResults');
+  if(!q){out.innerHTML=`<div class="empty">${lang==='am'?'ለመፈለግ የዕቃ ወይም የደንበኛ ስም አስገባ።':'Enter a product or customer name to search.'}</div>`;return;}
+  const products=db.products.filter(p=>norm(p.name).includes(q));
+  const debts=db.debts.filter(d=>norm(d.customer).includes(q)||norm(d.phone).includes(q));
+  const pHtml=products.map(p=>{
+    const sold=db.sales.filter(s=>s.name===p.name).reduce((a,s)=>a+(Number(s.qty)||0),0);
+    return `<div class="resultcard"><h3><span>${esc(p.name)}</span><span class="pill">${esc(p.unit)}</span></h3><div class="resultgrid"><div class="metric"><small>${lang==='am'?'የመሸጫ ዋጋ':'Price'}</small><strong>${money(p.price)} / ${esc(p.unit)}</strong></div>${role==='admin'?`<div class="metric"><small>${lang==='am'?'ቀሪ ክምችት':'Remaining'}</small><strong>${Number(p.qty.toFixed(3))} ${esc(p.unit)}</strong></div><div class="metric"><small>${lang==='am'?'የተሸጠ':'Sold'}</small><strong>${Number(sold.toFixed(3))} ${esc(p.unit)}</strong></div>`:''}</div></div>`;
+  }).join('');
+  const dHtml=debts.map(d=>{
+    const bal=debtBalance(d);
+    return `<div class="resultcard"><h3><span>${esc(d.customer)}</span><span class="pill ${bal>0?'red':''}">${bal>0?(lang==='am'?'ያልተከፈለ':'Open'):(lang==='am'?'ተከፍሏል':'Paid')}</span></h3><div class="resultgrid"><div class="metric"><small>${lang==='am'?'ጠቅላላ ዱቤ':'Total credit'}</small><strong>${money(d.total)}</strong></div><div class="metric"><small>${lang==='am'?'ቀሪ ዱቤ':'Balance'}</small><strong style="color:${bal>0?'var(--red)':'var(--green)'}">${money(bal)}</strong></div></div><div class="act-btns">${bal>0?`<button type="button" class="mini" data-jump-pay="${d.id}">${lang==='am'?'💵 ክፍያ መዝግብ':'💵 Record payment'}</button>`:''}<button type="button" class="danger mini" data-jump-del="${d.id}">${lang==='am'?'🗑 ሰርዝ':'🗑 Delete'}</button></div></div>`;
+  }).join('');
+  out.innerHTML=(pHtml+dHtml)||`<div class="empty">${lang==='am'?'የተፈለገው አልተገኘም።':'No matching product or customer found.'}</div>`;
+}
+
+function render(){
+  $('rolePill').textContent=role==='admin'?'Admin Demo':(lang==='am'?'ሰራተኛ Demo':'Staff Demo');
+  $('profitStat').classList.toggle('hidden',role!=='admin');
+  $('profitTotal').textContent=money(round2(db.sales.filter(s=>new Date(s.createdAt).toDateString()===new Date().toDateString()).reduce((a,s)=>a+s.total-s.qty*s.cost,0)));
+  const today=new Date();
+  const todaySales=db.sales.filter(s=>{const d=new Date(s.createdAt||0);return d.getFullYear()===today.getFullYear()&&d.getMonth()===today.getMonth()&&d.getDate()===today.getDate();});
+  const latest=db.sales.length?db.sales[db.sales.length-1]:null;
+  $('salesLabel').textContent=role==='admin'?t('sales'):(lang==='am'?'የአሁን ሽያጭ':'Latest sale');
+  $('salesTotal').textContent=role==='admin'?money(round2(todaySales.reduce((a,s)=>a+Number(s.total!=null?s.total:s.qty*s.price),0))):(latest?money(latest.total!=null?latest.total:latest.qty*latest.price):'0 Br');
+  $('stockCount').textContent=db.products.length;
+  $('debtTotal').textContent=money(round2(db.debts.reduce((a,d)=>a+debtBalance(d),0)));
+
+  $('productRows').innerHTML=db.products.map(p=>`<tr><td>${esc(p.name)} (${esc(p.unit)})</td><td>${money(p.price)}</td><td>${role==='admin'?`${Number(p.qty.toFixed(3))} ${esc(p.unit)}`:'••••'}</td><td>${role==='admin'?money(p.cost):'••••'}</td></tr>`).join('')||`<tr><td colspan="4" class="empty">${t('noProducts')}</td></tr>`;
+  renderSellProductOptions($('sellProductSearch').value);
+  const prevStockIn=$('stockInProduct').value;
+  $('stockInProduct').innerHTML=db.products.map(p=>`<option value="${p.id}">${esc(p.name)} (${esc(p.unit)})</option>`).join('');
+  if(db.products.some(p=>String(p.id)===String(prevStockIn)))$('stockInProduct').value=prevStockIn;
+  const selP=db.products.find(x=>String(x.id)===String($('stockInProduct').value));
+  if(selP){
+    $('stockInCost').placeholder=money(selP.cost);
+    $('stockInPrice').placeholder=money(selP.price);
+  }
+  $('saleRows').innerHTML=db.sales.slice().reverse().slice(0,15).map(s=>`<tr><td>${esc(s.name)}</td><td>${esc(s.saleLabel||s.qty+' '+(s.unit||''))}</td><td>${money(s.price)}</td><td><strong>${money(s.total!=null?s.total:s.qty*s.price)}</strong></td><td>${s.type==='credit'?'<span class="pill red">ዱቤ</span>':'<span class="pill">Cash</span>'}</td><td>${s.createdAt?ethiopianDateTime(s.createdAt):'—'}</td><td>${role==='admin'?`<button class="danger mini" data-void="${s.id}">ሰርዝ</button>`:''}</td></tr>`).join('')||`<tr><td colspan="6" class="empty">${t('noSales')}</td></tr>`;
+  $('registeredCustomerRows').innerHTML=db.customers.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.phone||'—')}</td><td>${esc(c.note||'—')}</td></tr>`).join('')||`<tr><td colspan="3" class="empty">${lang==='am'?'ደንበኛ አልተመዘገበም':'No customers registered'}</td></tr>`;
+  $('customerSuggestions').innerHTML=db.customers.map(c=>`<option value="${esc(c.name)}">`).join('');
+  $('debtCustomer').innerHTML=db.debts.filter(d=>debtBalance(d)>0).map(d=>`<option value="${d.id}">${esc(d.customer)} — ${money(debtBalance(d))}</option>`).join('');
+  updateSelectedDebtInfo();
+  renderDebtCards();
+  searchRender();
+
+  const disabled=role!=='admin';
+  ['pcost','pname','punit','pprice','pqty','addStock','stockInCost','stockInPrice'].forEach(id=>$(id).disabled=disabled);
+  $('stockInPanel').classList.toggle('hidden',disabled);
+  showProductDuplicateNotice($('pname').value);
+}
+
+function applyText(){
+  const map={
+    welcome:'welcome',sub:'sub',salesLabel:'sales',profitLabel:'profit',stockLabel:'stock',debtLabel:'debt',
+    tabHome:'home',tabProducts:'products',tabSell:'sell',tabDebts:'debts',tabSearch:'search',
+    quickTitle:'quick',qa1:'add',qa1s:'addSub',qa2:'sellQuick',qa2s:'sellSub',qa3:'debtQuick',qa3s:'debtSub',
+    productTitle:'productTitle',nameLab:'name',unitLab:'unit',costLab:'cost',priceLab:'price',qtyLab:'qty',
+    addProduct:'addBtn',listTitle:'list',stockInTitle:'stockInTitle',stockInProductLab:'stockInProduct',
+    stockInQtyLab:'stockInQty',stockInCostLab:'stockInCost',stockInPriceLab:'stockInPrice',
+    addStock:'addStock',stockInHint:'stockInHint',
+    sellTitle:'saleTitle',chooseProduct:'choose',sellSearchLab:'sellSearch',sellUnitLab:'qty2',payLab:'pay',
+    customerLab:'customer',phoneLab:'phone',recordSale:'record',recentTitle:'recent',
+    debtTitle:'debtTitle',payDebtTitle:'payDebt',payDebtSub:'payDebtSub',debtCustomerLab:'customer',
+    amountLab:'amount',addPayment:'payment',fillFullDebt:'fillFull',
+    dtabList:'dtabList',dtabPay:'dtabPay',dtabNew:'dtabNew',
+    filterUnpaid:'filterUnpaid',filterAll:'filterAll',
+    newCustomerTitle:'newCustomerTitle',customerRegHint:'customerRegHint',
+    newCustomerNameLab:'newCustomerName',newCustomerPhoneLab:'newCustomerPhone',
+    newCustomerDebtLab:'newCustomerDebt',newCustomerNoteLab:'newCustomerNote',
+    registerCustomer:'regBtn',registeredCustomersTitle:'regTitle',
+    searchTitle:'searchTitle',searchHint:'searchHint',offlineNote:'offline'
+  };
+  Object.entries(map).forEach(([id,k])=>{if($(id))$(id).textContent=t(k)});
+  $('sellProductSearch').placeholder=t('sellSearchPlaceholder');
+  $('debtSearch').placeholder=lang==='am'?'በስም ወይም በስልክ ፈልግ...':'Search by name or phone...';
+}
+
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>tab(b.dataset.go));
+document.querySelectorAll('[data-dtab]').forEach(b=>b.onclick=()=>dtab(b.dataset.dtab));
+$('langBtn').onclick=()=>{lang=lang==='am'?'en':'am';$('langBtn').textContent=lang==='am'?'English':'አማርኛ';applyText();render()};
+$('globalSearch').oninput=searchRender;
+$('debtSearch').oninput=renderDebtCards;
+$('filterUnpaid').onclick=()=>{debtFilter='unpaid';renderDebtCards()};
+$('filterAll').onclick=()=>{debtFilter='all';renderDebtCards()};
+$('debtCustomer').onchange=updateSelectedDebtInfo;
+$('fillFullDebt').onclick=()=>{const d=db.debts.find(x=>String(x.id)===String($('debtCustomer').value));if(d)$('debtAmount').value=String(debtBalance(d))};
+
+$('pname').addEventListener('input',e=>showProductDuplicateNotice(e.target.value));
+$('productDuplicateNotice').addEventListener('click',e=>{
+  const b=e.target.closest('[data-jump-stock]');
+  if(b)jumpToStockUpdate(b.dataset.jumpStock);
+});
+$('stockInProduct').onchange=()=>{
+  const p=db.products.find(x=>String(x.id)===String($('stockInProduct').value));
+  if(p){
+    $('stockInCost').placeholder=money(p.cost);
+    $('stockInPrice').placeholder=money(p.price);
+  }
+};
+
+$('sellProductSearch').oninput=e=>renderSellProductOptions(e.target.value);
+$('sellProduct').onchange=()=>{$('sellUnit').value='';$('sellUnitOptions').classList.add('hidden');updateSaleOptions()};
+$('sellUnit').oninput=()=>{delete $('sellUnit').dataset.quantity;updateSalePreview()};
+$('sellUnitToggle').onclick=()=>$('sellUnitOptions').classList.toggle('hidden');
+$('sellUnitOptions').onclick=e=>{
+  const b=e.target.closest('button[data-qty]');if(!b)return;
+  $('sellUnit').value=(b.dataset.label||'').replace(/\s*\(.+?\)\s*/g,'').trim();
+  $('sellUnit').dataset.quantity=b.dataset.qty;
+  $('sellUnitOptions').classList.add('hidden');
+  updateSalePreview();
+};
+$('payType').onchange=()=>$('customerWrap').classList.toggle('hidden',$('payType').value!=='credit');
+
+async function get(q){const {data,error}=await q;if(error){alert(error.message);throw error}return data}
+async function load(){
+  const {data:{session}}=await sb.auth.getSession();
+  let me=session&&await get(sb.from('alm_profiles').select('role').maybeSingle());
+  if(session&&!me){alert('ፍቃድ አልተሰጠህም');await sb.auth.signOut()}
+  $('login').classList.toggle('hidden',!!me);
+  document.querySelector('header').classList.toggle('hidden',!me);
+  document.querySelector('main').classList.toggle('hidden',!me);
+  if(!me)return;
+  role=me.role;
+  const admin=role==='admin';
+  const [items,sales,debts,pays,costs]=await Promise.all([
+    get(sb.from('items').select('*').order('name')),
+    get(sb.from('alm_sales').select('*,alm_sale_costs(cost)').order('id',{ascending:false}).limit(1000)),
+    get(sb.from('alm_debts').select('*').order('id')),
+    get(sb.from('alm_payments').select('*')),
+    admin?get(sb.from('alm_costs').select('*')):[]]);
+  db.products=items.map(p=>({...p,price:+p.price,qty:+p.qty,cost:+(costs.find(c=>c.item_id===p.id)?.cost||0)}));
+  db.sales=sales.reverse().map(s=>{const q=+s.qty,t=+s.total,cr=+s.credit,p=items.find(i=>i.id===s.item_id);
+    return {id:s.id,name:s.name,qty:q,unit:p?.unit||'',total:t,price:round2(t/q),cost:+([s.alm_sale_costs].flat()[0]?.cost||0)/q,creditAmount:cr,type:!cr?'cash':cr>=t?'credit':'split',createdAt:s.at}});
+  db.debts=debts.filter(d=>+d.total>0).map(d=>({id:d.id,customer:d.customer,phone:d.phone||'',total:+d.total,paid:+d.paid,createdAt:d.created_at,lastActivity:pays.filter(x=>x.debt_id===d.id).map(x=>x.at).sort().pop()||d.created_at}));
+  db.customers=debts.map(d=>({name:d.customer,phone:d.phone,note:d.note}));
+  render();
+}
+let busy=false;
+async function run(fn,args){
+  if(busy)return false;busy=true;
+  try{await get(sb.rpc(fn,args));await load();toast(t('saved'));return true}catch(e){return false}finally{busy=false}
+}
+const clear=(...ids)=>ids.forEach(i=>$(i).value='');
+$('signin').onclick=async()=>{await get(sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('pass').value}));clear('pass');load()};
+$('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
+$('addProduct').onclick=async()=>{
+  const name=$('pname').value.trim();
+  if(findProductByName(name))return alert('ይህ ዕቃ አለ');
+  if(await run('alm_save_item',{p_id:null,p_name:name,p_unit:$('punit').value,p_price:+$('pprice').value,p_cost:+$('pcost').value,p_add:+$('pqty').value}))clear('pname','pprice','pcost','pqty');
+};
+$('addStock').onclick=async()=>{
+  const p=db.products.find(x=>x.id==$('stockInProduct').value);if(!p)return;
+  const v=(i,d)=>$(i).value===''?d:+$(i).value;
+  if(await run('alm_save_item',{p_id:p.id,p_name:p.name,p_unit:p.unit,p_price:v('stockInPrice',p.price),p_cost:v('stockInCost',p.cost),p_add:v('stockInQty',0)}))clear('stockInQty','stockInCost','stockInPrice');
+};
+$('recordSale').onclick=async()=>{
+  const p=db.products.find(x=>x.id==$('sellProduct').value),e=$('sellUnit');
+  const qty=e.dataset.quantity!==undefined?+e.dataset.quantity:parseSaleQuantity(e.value);
+  if(!p||!(qty>0))return alert('ዕቃና መጠን አረጋግጥ');
+  const total=round2(qty*p.price),type=$('payType').value;
+  let paid=type==='cash'?total:0;
+  if(await run('alm_sell',{p_item:p.id,p_qty:qty,p_paid:paid,p_customer:$('customer').value,p_phone:$('phone').value})){
+    clear('customer','phone','sellUnit');delete e.dataset.quantity;$('payType').value='cash';$('customerWrap').classList.add('hidden');updateSalePreview();
+  }
+};
+$('registerCustomer').onclick=async()=>{
+  if(await run('alm_register',{p_name:$('newCustomerName').value,p_phone:$('newCustomerPhone').value,p_note:$('newCustomerNote').value,p_debt:+$('newCustomerDebt').value})){clear('newCustomerName','newCustomerPhone','newCustomerNote','newCustomerDebt');dtab('dList')}
+};
+$('addPayment').onclick=async()=>{
+  if(await run('alm_pay',{p_debt:+$('debtCustomer').value,p_amount:+$('debtAmount').value})){clear('debtAmount');dtab('dList')}
+};
+$('saleRows').onclick=e=>{const b=e.target.closest('[data-void]');if(b&&confirm('ሽያጩ ይሰረዝ?'))run('alm_void_sale',{p_sale:+b.dataset.void})};
+$('debtCards').addEventListener('click',e=>{
+  const pay=e.target.closest('[data-pay-debt]');if(pay)return selectDebtForPayment(pay.dataset.payDebt);
+  const del=e.target.closest('[data-del-debt]');if(del)return deleteDebtRecord(del.dataset.delDebt);
+});
+$('searchResults').addEventListener('click',e=>{
+  const pay=e.target.closest('[data-jump-pay]');if(pay)return selectDebtForPayment(pay.dataset.jumpPay);
+  const del=e.target.closest('[data-jump-del]');if(del)return deleteDebtRecord(del.dataset.jumpDel);
+});
+$('newCustomerName').addEventListener('input',e=>showDuplicateNotice(e.target.value,'duplicateCustomerNotice'));
+$('customer').addEventListener('input',e=>showDuplicateNotice(e.target.value,'saleDuplicateNotice'));
+$('duplicateCustomerNotice').addEventListener('click',e=>{
+  const b=e.target.closest('[data-existing-debt]');if(!b)return;
+  const d=db.debts.find(x=>String(x.id)===b.dataset.existingDebt);
+  if(d){$('newCustomerName').value=d.customer;$('newCustomerPhone').value=d.phone||'';}
+});
+$('saleDuplicateNotice').addEventListener('click',e=>{
+  const b=e.target.closest('[data-existing-debt]');if(!b)return;
+  const d=db.debts.find(x=>String(x.id)===b.dataset.existingDebt);
+  if(d){$('customer').value=d.customer;$('phone').value=d.phone||'';}
+});
+applyText();
 load();
-</script></body></html>
+</script>
+</body>
+</html>
