@@ -1,9 +1,766 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#1e4d33">
+<title>ALM Market</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<style>
+:root{
+  --green:#1e4d33;
+  --green2:#2a6946;
+  --green-soft:#edf4ef;
+  --gold:#e5bd45;
+  --bg:#f4f6f3;
+  --card:#ffffff;
+  --ink:#1b261f;
+  --muted:#637067;
+  --line:#e2e7e0;
+  --red:#b8322c;
+  --red-soft:#fdf0ef;
+  --shadow:0 2px 10px rgba(20,40,28,.05);
+  --radius:16px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{
+  margin:0;
+  background:var(--bg);
+  font-family:system-ui,-apple-system,"Noto Sans Ethiopic","Segoe UI",sans-serif;
+  color:var(--ink);
+  line-height:1.45;
+  padding-bottom:32px;
+}
+header{
+  background:linear-gradient(135deg,var(--green),var(--green2));
+  color:#fff;
+  padding:18px 16px 24px;
+  border-radius:0 0 24px 24px;
+  box-shadow:0 6px 20px rgba(30,77,51,.18);
+}
+.top{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  max-width:920px;
+  margin:0 auto;
+}
+.brand{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  font-weight:800;
+  letter-spacing:.3px;
+}
+.brand small{
+  display:block;
+  font-weight:400;
+  color:#d7e5da;
+  font-size:12px;
+  margin-top:1px;
+}
+.hero-text{
+  max-width:920px;
+  margin:14px auto 0;
+}
+h1{font-size:20px;margin:0 0 4px;font-weight:800}
+header p{margin:0;color:#dfece2;font-size:13px}
+
+main{
+  max-width:920px;
+  margin:-10px auto 0;
+  padding:0 14px;
+}
+.toolbar{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:8px 10px;
+  display:flex;
+  gap:8px;
+  align-items:center;
+  flex-wrap:wrap;
+  box-shadow:var(--shadow);
+  margin-bottom:14px;
+}
+.toolbar select{
+  width:auto;
+  min-width:110px;
+  padding:8px 10px;
+  margin-left:auto;
+  font-size:13px;
+}
+.pill{
+  font-size:11px;
+  font-weight:700;
+  padding:5px 10px;
+  border-radius:999px;
+  background:var(--green-soft);
+  color:var(--green);
+  white-space:nowrap;
+}
+.pill.red{background:var(--red-soft);color:var(--red)}
+.pill.gold{background:#fcf4d7;color:#6b5309}
+
+button,select,input{font:inherit}
+button{
+  border:0;
+  border-radius:11px;
+  padding:11px 16px;
+  background:var(--green);
+  color:#fff;
+  font-weight:650;
+  cursor:pointer;
+  transition:transform .08s ease,opacity .15s ease,background .15s ease;
+}
+button:active{transform:scale(.98)}
+button.secondary{background:var(--green-soft);color:var(--green)}
+button.gold{background:var(--gold);color:#1f3024}
+button.danger{background:var(--red-soft);color:var(--red)}
+button.mini{padding:7px 11px;font-size:12px;border-radius:9px}
+button.full{width:100%}
+button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+
+.grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+}
+.stat{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  padding:14px;
+  box-shadow:var(--shadow);
+}
+.stat small{display:block;color:var(--muted);font-size:12px;font-weight:500}
+.stat strong{display:block;font-size:21px;margin-top:6px;letter-spacing:-.2px;font-variant-numeric:tabular-nums}
+.stat.accent{border-color:#d8e6dc;background:linear-gradient(180deg,#fff,#f8fbf9)}
+.stat.debt-stat strong{color:var(--red)}
+
+.tabs{
+  display:flex;
+  gap:7px;
+  overflow:auto;
+  margin:14px 0 12px;
+  padding-bottom:2px;
+  scrollbar-width:none;
+}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{
+  white-space:nowrap;
+  background:var(--card);
+  color:var(--muted);
+  border:1px solid var(--line);
+  padding:10px 14px;
+  border-radius:12px;
+  font-size:13px;
+  font-weight:700;
+}
+.tabs button.active{
+  background:var(--green);
+  color:#fff;
+  border-color:var(--green);
+  box-shadow:0 3px 10px rgba(30,77,51,.18);
+}
+
+.panel{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  padding:16px;
+  margin-top:12px;
+  box-shadow:var(--shadow);
+}
+.panel-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-bottom:12px;
+}
+.panel h2{
+  font-size:16px;
+  margin:0;
+  font-weight:800;
+  color:var(--ink);
+}
+.panel-sub{
+  font-size:12px;
+  color:var(--muted);
+  margin:-6px 0 12px;
+}
+
+.actions{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:10px;
+}
+.action{
+  background:var(--green-soft);
+  color:var(--green);
+  text-align:left;
+  padding:14px;
+  border:1px solid #d9e7dc;
+  border-radius:14px;
+}
+.action b{display:block;font-size:14px;margin-bottom:3px}
+.action span{font-size:12px;color:var(--muted);font-weight:400}
+
+label{
+  display:block;
+  font-size:12.5px;
+  font-weight:600;
+  color:var(--muted);
+  margin:12px 0 5px;
+}
+input,select{
+  width:100%;
+  padding:11px 12px;
+  border:1.5px solid var(--line);
+  border-radius:11px;
+  background:#fff;
+  color:var(--ink);
+  font-size:14px;
+  outline:none;
+  transition:border-color .15s ease,box-shadow .15s ease;
+}
+input:focus,select:focus{
+  border-color:var(--green);
+  box-shadow:0 0 0 3px rgba(30,77,51,.1);
+}
+.searchbox{
+  font-size:15px;
+  padding:12px 14px;
+  border:2px solid #d2e0d5;
+  background:#fbfdfb;
+}
+.formgrid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+}
+@media(max-width:480px){
+  .formgrid{grid-template-columns:1fr}
+}
+
+.tablewrap{overflow:auto;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{
+  text-align:left;
+  padding:10px 8px;
+  border-bottom:1px solid var(--line);
+  white-space:nowrap;
+}
+th{
+  color:var(--muted);
+  font-weight:700;
+  font-size:12px;
+  background:#f8faf8;
+}
+tbody tr:last-child td{border-bottom:0}
+.hidden{display:none!important}
+.muted{color:var(--muted);font-size:12px}
+.empty{
+  color:var(--muted);
+  font-size:13px;
+  padding:18px 12px;
+  text-align:center;
+  background:#fafbf9;
+  border:1px dashed var(--line);
+  border-radius:12px;
+}
+.notice{
+  padding:12px 14px;
+  background:#fff9e6;
+  border:1px solid #f0dfaa;
+  border-radius:12px;
+  color:#6a5312;
+  font-size:12.5px;
+  margin-top:12px;
+}
+.duplicate-notice{
+  margin-top:8px;
+  padding:11px 12px;
+  border:1px solid #efdaa0;
+  border-radius:11px;
+  background:#fff8e5;
+  color:#624f18;
+  font-size:12.5px;
+}
+.duplicate-notice.error{
+  border-color:#e8b3b0;
+  background:var(--red-soft);
+  color:#7a221e;
+}
+.duplicate-notice button{margin:8px 6px 0 0}
+
+.subtabs{
+  display:flex;
+  gap:6px;
+  background:#eef2ee;
+  padding:5px;
+  border-radius:13px;
+  margin-bottom:12px;
+}
+.subtabs button{
+  flex:1;
+  background:transparent;
+  color:var(--muted);
+  padding:9px 8px;
+  border-radius:9px;
+  font-size:12.5px;
+  font-weight:700;
+  white-space:nowrap;
+}
+.subtabs button.active{
+  background:#fff;
+  color:var(--green);
+  box-shadow:0 2px 6px rgba(0,0,0,.06);
+}
+
+.debt-list{
+  display:grid;
+  gap:10px;
+  margin-top:10px;
+}
+.debt-card{
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:13px;
+  background:#fbfdfb;
+}
+.debt-card.settled{
+  background:#f8faf8;
+  opacity:.85;
+}
+.debt-card-top{
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-start;
+  gap:10px;
+}
+.debt-name{
+  font-size:15px;
+  font-weight:800;
+  color:var(--ink);
+  margin:0;
+}
+.debt-meta{
+  font-size:12px;
+  color:var(--muted);
+  margin-top:2px;
+}
+.debt-balance{
+  text-align:right;
+  font-variant-numeric:tabular-nums;
+}
+.debt-balance small{
+  display:block;
+  font-size:11px;
+  color:var(--muted);
+}
+.debt-balance strong{
+  font-size:17px;
+  font-weight:800;
+  color:var(--red);
+}
+.debt-card.settled .debt-balance strong{color:var(--green)}
+.debt-stats{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:6px;
+  margin-top:10px;
+  padding-top:10px;
+  border-top:1px solid var(--line);
+  font-size:12px;
+}
+.debt-stats div span{display:block;color:var(--muted);font-size:11px}
+.debt-stats div b{font-variant-numeric:tabular-nums}
+.debt-actions{
+  display:flex;
+  gap:8px;
+  margin-top:10px;
+  flex-wrap:wrap;
+}
+.debt-actions button{flex:1;min-width:90px}
+
+.resultcard{
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:13px;
+  margin:10px 0;
+  background:#fbfcfa;
+}
+.resultcard h3{
+  margin:0 0 8px;
+  font-size:15px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.resultgrid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+}
+.metric{
+  background:var(--green-soft);
+  border-radius:10px;
+  padding:9px;
+}
+.metric small{display:block;color:var(--muted);font-size:11px}
+.metric strong{display:block;margin-top:2px;font-size:15px;font-variant-numeric:tabular-nums}
+.act-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.balance{font-weight:800;color:var(--red)}
+
+.qtycombo{display:flex;align-items:stretch;gap:0}
+.qtycombo input{
+  border-radius:11px 0 0 11px;
+  min-width:0;
+  flex:0 0 110px;
+  width:110px;
+  font-variant-numeric:tabular-nums;
+}
+.qtyprice{
+  display:flex;
+  flex:1 1 auto;
+  min-width:0;
+  align-items:center;
+  justify-content:center;
+  padding:0 8px;
+  background:var(--green-soft);
+  color:var(--green);
+  border-top:1.5px solid var(--line);
+  border-bottom:1.5px solid var(--line);
+  font-size:12.5px;
+  font-weight:800;
+  white-space:nowrap;
+}
+.qtytoggle{
+  border-radius:0 11px 11px 0;
+  padding:0 15px;
+  background:var(--green-soft);
+  color:var(--green);
+  border:1.5px solid var(--line);
+  border-left:0;
+  font-size:18px;
+}
+.qtyoptions{
+  max-height:220px;
+  overflow:auto;
+  border:1px solid var(--line);
+  border-radius:11px;
+  background:#fff;
+  margin-top:6px;
+  box-shadow:0 8px 24px rgba(0,0,0,.08);
+}
+.qtyoptions button{
+  display:flex;
+  width:100%;
+  justify-content:space-between;
+  gap:8px;
+  text-align:left;
+  border-radius:0;
+  background:#fff;
+  color:var(--ink);
+  border-bottom:1px solid var(--line);
+  padding:11px 12px;
+  font-weight:500;
+}
+.qtyoptions button:last-child{border-bottom:0}
+.qtyoptions button:active{background:var(--green-soft)}
+.qtyoptions small{color:var(--muted);white-space:nowrap}
+
+.toast{
+  position:fixed;
+  left:50%;
+  bottom:20px;
+  transform:translateX(-50%) translateY(20px);
+  background:#1c3d2a;
+  color:#fff;
+  padding:11px 18px;
+  border-radius:999px;
+  font-size:13px;
+  font-weight:650;
+  box-shadow:0 8px 24px rgba(0,0,0,.22);
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .2s ease,transform .2s ease;
+  z-index:999;
+  white-space:nowrap;
+}
+.toast.show{
+  opacity:1;
+  transform:translateX(-50%) translateY(0);
+}
+footer{
+  text-align:center;
+  color:var(--muted);
+  font-size:11.5px;
+  padding:22px 12px 6px;
+}
+@media(min-width:680px){
+  .grid{grid-template-columns:repeat(4,1fr)}
+  .actions{grid-template-columns:repeat(3,1fr)}
+}
+</style>
+</head>
+<body>
+<div id="login" class="panel" style="max-width:420px;margin:40px auto">
+  <h2>ALM Market</h2>
+  <label>ኢሜይል</label><input id="email" type="email">
+  <label>ፓስወርድ</label><input id="pass" type="password">
+  <button id="signin" class="full" style="margin-top:12px">ግባ</button>
+  <div id="loginDiag" class="muted" style="margin-top:10px;word-break:break-word"></div>
+</div>
+<header class="hidden">
+  <div class="top">
+    <div class="brand">
+      <img src="./icon-192.png" alt="ALM" width="44" height="44" style="border-radius:12px">
+      <div>ALM MARKET<small>Management</small></div>
+    </div>
+    <button class="secondary mini" id="langBtn" style="background:#fff;color:var(--green)">English</button>
+  </div>
+  <div class="hero-text">
+    <h1 id="welcome">እንኳን ወደ ALM Market በደህና መጡ!</h1>
+    <p id="sub">የዕቃ፣ ሽያጭ እና ዱቤ መዝገብ</p>
+  </div>
+</header>
+
+<main class="hidden">
+  <div class="toolbar">
+    <span class="pill" id="rolePill">Admin</span>
+    <button class="danger mini" id="logout">ውጣ</button>
+    <button class="secondary mini" id="syncBtn" type="button">💱 Sync</button>
+    <select id="role" class="hidden"><option value="admin">Admin</option><option value="staff">Staff</option></select>
+  </div>
+
+  <div class="grid">
+    <div class="stat accent"><small id="salesLabel">የዛሬ ሽያጭ</small><strong id="salesTotal">0 Br</strong></div>
+    <div class="stat" id="profitStat"><small id="profitLabel">ትርፍ (Admin)</small><strong id="profitTotal">0 Br</strong></div>
+    <div class="stat"><small id="stockLabel">የዕቃ አይነት</small><strong id="stockCount">0</strong></div>
+    <div class="stat debt-stat"><small id="debtLabel">ጠቅላላ ቀሪ ዱቤ</small><strong id="debtTotal">0 Br</strong></div>
+  </div>
+
+  <div class="tabs">
+    <button class="active" data-tab="home" id="tabHome">ዋና ገጽ</button>
+    <button data-tab="products" id="tabProducts">ዕቃዎች</button>
+    <button data-tab="sell" id="tabSell">ሽያጭ</button>
+    <button data-tab="debts" id="tabDebts">ዱቤ</button>
+    <button data-tab="search" id="tabSearch">🔎 ሰርች</button>
+  </div>
+
+  <!-- HOME -->
+  <section id="home">
+    <div class="panel">
+      <h2 id="quickTitle">ፈጣን አገልግሎቶች</h2>
+      <div class="actions">
+        <button class="action" data-go="sell"><b id="qa2">🛒 ሽያጭ መመዝገብ</b><span id="qa2s">በጥሬ ገንዘብ ወይም በዱቤ</span></button>
+        <button class="action" data-go="debts"><b id="qa3">▤ የዱቤ መዝገብ</b><span id="qa3s">ደንበኛ፣ ክፍያ እና ሰርዝ</span></button>
+        <button class="action" data-go="products"><b id="qa1">＋ ዕቃ መመዝገብ</b><span id="qa1s">የዕቃ ስም፣ ዋጋና ክምችት</span></button>
+      </div>
+    </div>
+    <div class="notice" id="offlineNote">መረጃው በስልክህ (Offline) ይቀመጣል።</div>
+  </section>
+
+  <!-- PRODUCTS -->
+  <section id="products" class="hidden">
+    <div class="panel">
+      <h2 id="productTitle">አዲስ ዕቃ መመዝገብ</h2>
+      <div class="formgrid">
+        <div>
+          <label id="nameLab">የዕቃ ስም</label>
+          <input id="pname" placeholder="ለምሳሌ ስኳር" autocomplete="off">
+          <div id="productDuplicateNotice" class="duplicate-notice hidden" aria-live="polite"></div>
+        </div>
+        <div><label id="unitLab">መለኪያ</label><select id="punit"><option>pcs</option><option>kg</option><option>liter</option><option>packet</option><option>box</option><option>ደርዘን</option><option>ጠርሙስ</option><option>ኩንታል</option><option>ከረጢት</option></select></div>
+        <div><label id="costLab">የግዢ ዋጋ (Admin ብቻ)</label><input id="pcost" type="number" min="0" step="any" placeholder="0"></div>
+        <div><label id="priceLab">የመሸጫ ዋጋ</label><input id="pprice" type="number" min="0" step="any" placeholder="0"></div>
+        <div><label id="qtyLab">የመጀመሪያ ብዛት</label><input id="pqty" type="number" min="0" step="any" value="0"></div>
+      </div>
+      <button id="addProduct" style="margin-top:14px">ዕቃ ጨምር</button>
+    </div>
+
+    <div class="panel" id="stockInPanel">
+      <h2 id="stockInTitle">አዲስ የገባ ዕቃ መመዝገብ / ዋጋ ማሻሻል (Admin)</h2>
+      <div class="formgrid">
+        <div><label id="stockInProductLab">ዕቃ ምረጥ</label><select id="stockInProduct"></select></div>
+        <div><label id="stockInQtyLab">የገባው መጠን</label><input id="stockInQty" type="number" min="0" step="any" placeholder="0"></div>
+        <div><label id="stockInCostLab">አዲስ የግዢ ዋጋ (አማራጭ)</label><input id="stockInCost" type="number" min="0" step="any" placeholder="ያለው ይቀመጣል"></div>
+        <div><label id="stockInPriceLab">አዲስ የመሸጫ ዋጋ (አማራጭ)</label><input id="stockInPrice" type="number" min="0" step="any" placeholder="ያለው ይቀመጣል"></div>
+      </div>
+      <label>መለኪያ ቀይር (ካስፈለገ)</label><select id="stockInUnit"><option value="">ያለው ይቀመጣል</option><option>pcs</option><option>kg</option><option>liter</option><option>packet</option><option>box</option><option>ደርዘን</option><option>ጠርሙስ</option><option>ኩንታል</option><option>ከረጢት</option></select>
+      <button id="addStock" class="secondary" style="margin-top:14px">ወደ ክምችት ጨምር / ዋጋ አዘምን</button>
+      <p class="muted" id="stockInHint" style="margin:8px 0 0">የገባው መጠን አሁን ካለው ቀሪ ዕቃ ላይ ይደመራል፤ ዋጋ ከጨመረ ወይም ከቀነሰ ከላይ ማሻሻል ትችላለህ።</p>
+    </div>
+
+    <div class="panel">
+      <h2 id="listTitle">የዕቃ ዝርዝር</h2>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th id="thName">ዕቃ</th><th id="thPrice">መሸጫ ዋጋ</th><th id="thQty">ቀሪ ክምችት</th><th id="thCost">ግዢ</th></tr></thead>
+          <tbody id="productRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- SELL -->
+  <section id="sell" class="hidden">
+    <div class="panel">
+      <h2 id="sellTitle">ሽያጭ መመዝገብ</h2>
+      <label id="sellSearchLab">የሚሸጠውን ዕቃ ፈልግ</label>
+      <input id="sellProductSearch" class="searchbox" type="search" placeholder="ለምሳሌ ስኳር፣ ቡና..." autocomplete="off">
+      <label id="chooseProduct">ዕቃ ምረጥ</label>
+      <select id="sellProduct"></select>
+      <div class="formgrid">
+        <div>
+          <label id="sellUnitLab">የሚሸጥበት መጠን</label>
+          <div class="qtycombo">
+            <input id="sellUnit" type="text" inputmode="decimal" autocomplete="off" placeholder="መጠን / ቀስቱን ንካ">
+            <span id="sellInlineTotal" class="qtyprice">0 Br</span>
+            <button type="button" id="sellUnitToggle" class="qtytoggle" aria-label="Show quantity options">▾</button>
+          </div>
+          <div id="sellUnitOptions" class="qtyoptions hidden"></div>
+        </div>
+        <div>
+          <label id="payLab">የክፍያ አይነት</label>
+          <select id="payType"><option value="cash">Cash / በጥሬ ገንዘብ</option><option value="credit">Credit / ዱቤ</option><option value="split">ከፊል / ካሽ + ዱቤ</option></select>
+        </div>
+      </div>
+      <div id="splitWrap" class="hidden"><label>አሁን የተከፈለ ካሽ (Br)</label><input id="splitPaid" type="number" inputmode="decimal" min="0" step="0.01" placeholder="ለምሳሌ 700"><label>ቀሪ ዱቤ (Br)</label><input id="splitDue" type="number" inputmode="decimal" min="0" step="0.01" placeholder="ለምሳሌ 300"></div>
+      <div id="customerWrap" class="hidden">
+        <label id="customerLab">የደንበኛ ስም</label>
+        <input id="customer" list="customerSuggestions" placeholder="ስም">
+        <datalist id="customerSuggestions"></datalist>
+        <div id="saleDuplicateNotice" class="duplicate-notice hidden" aria-live="polite"></div>
+        <label id="phoneLab">ስልክ (አማራጭ)</label>
+        <input id="phone" type="tel" inputmode="tel" placeholder="09...">
+      </div>
+      <p class="muted" id="saleTotalPreview" style="margin:12px 0 8px;font-weight:700;color:var(--green)">ጠቅላላ ዋጋ: 0 Br</p>
+      <button id="recordSale" class="full">ሽያጭ መዝግብ</button>
+    </div>
+
+    <div class="panel">
+      <h2 id="recentTitle">የቅርብ ጊዜ ሽያጮች</h2>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>ዕቃ</th><th>መጠን</th><th>ዋጋ</th><th>ጠቅላላ</th><th>አይነት</th><th>ቀን / ሰዓት</th><th></th></tr></thead>
+          <tbody id="saleRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- DEBTS -->
+  <section id="debts" class="hidden">
+    <div class="subtabs">
+      <button type="button" class="active" data-dtab="dList" id="dtabList">📋 ዱቤዎች</button>
+      <button type="button" data-dtab="dPay" id="dtabPay">💵 ክፍያ መዝግብ</button>
+      <button type="button" data-dtab="dNew" id="dtabNew">➕ አዲስ ደንበኛ</button>
+    </div>
+
+    <div id="dList" class="panel" style="margin-top:0">
+      <div class="panel-head">
+        <h2 id="debtTitle">የደንበኛ ዱቤዎች</h2>
+        <span class="pill red" id="activeDebtCountPill">0</span>
+      </div>
+      <input id="debtSearch" class="searchbox" type="search" placeholder="በስም ወይም በስልክ ፈልግ..." autocomplete="off">
+      <div class="debt-actions" style="margin-top:10px">
+        <button type="button" class="secondary mini" id="filterUnpaid">ያልተከፈሉ ብቻ</button>
+        <button type="button" class="secondary mini" id="filterAll">ሁሉንም አሳይ (ታሪክ)</button>
+      </div>
+      <div id="debtCards" class="debt-list"></div>
+    </div>
+
+    <div id="dPay" class="panel hidden" style="margin-top:0">
+      <h2 id="payDebtTitle">የዱቤ ክፍያ መመዝገብ</h2>
+      <p class="panel-sub" id="payDebtSub">ደንበኛውን ምረጥና የከፈለውን መጠን አስገባ።</p>
+      <label id="debtCustomerLab">ደንበኛ</label>
+      <select id="debtCustomer"></select>
+      <div id="selectedDebtInfo" class="notice hidden" style="margin-top:10px"></div>
+      <label id="amountLab">የከፈለው መጠን (Br)</label>
+      <input id="debtAmount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0">
+      <div class="debt-actions" style="margin-top:10px">
+        <button type="button" class="secondary mini" id="fillFullDebt">ሙሉውን ክፈል</button>
+      </div>
+      <button id="addPayment" class="full" style="margin-top:14px">ክፍያ መዝግብ</button>
+    </div>
+
+    <div id="dNew" class="panel hidden" style="margin-top:0">
+      <h2 id="newCustomerTitle">አዲስ የዱቤ ደንበኛ መመዝገብ</h2>
+      <p class="panel-sub" id="customerRegHint">ደንበኛውን አንድ ጊዜ መዝግብ፤ በኋላ በዱቤ ሽያጭ ጊዜ በቀላሉ መምረጥ ትችላለህ።</p>
+      <div class="formgrid">
+        <div>
+          <label id="newCustomerNameLab">የደንበኛ ሙሉ ስም</label>
+          <input id="newCustomerName" placeholder="ስም አስገባ" autocomplete="name">
+          <div id="duplicateCustomerNotice" class="duplicate-notice hidden" aria-live="polite"></div>
+        </div>
+        <div>
+          <label id="newCustomerPhoneLab">ስልክ ቁጥር</label>
+          <input id="newCustomerPhone" type="tel" inputmode="tel" placeholder="09..." autocomplete="tel">
+        </div>
+      </div>
+      <div class="formgrid">
+        <div>
+          <label id="newCustomerDebtLab">የመጀመሪያ ዱቤ (Br) — አማራጭ</label>
+          <input id="newCustomerDebt" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0">
+        </div>
+        <div>
+          <label id="newCustomerNoteLab">ማስታወሻ (አማራጭ)</label>
+          <input id="newCustomerNote" placeholder="አድራሻ ወይም ሌላ">
+        </div>
+      </div>
+      <button id="registerCustomer" class="full" style="margin-top:14px">ደንበኛ መዝግብ</button>
+
+      <div style="margin-top:20px;padding-top:14px;border-top:1px solid var(--line)">
+        <h2 id="registeredCustomersTitle" style="font-size:14.5px;margin-bottom:8px">የተመዘገቡ ደንበኞች</h2>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th id="regNameHead">ደንበኛ</th><th id="regPhoneHead">ስልክ</th><th id="regNoteHead">ማስታወሻ</th></tr></thead>
+            <tbody id="registeredCustomerRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- GLOBAL SEARCH -->
+  <section id="search" class="hidden">
+    <div class="panel">
+      <h2 id="searchTitle">ዕቃ / ደንበኛ መፈለጊያ</h2>
+      <input id="globalSearch" class="searchbox" type="search" placeholder="ለምሳሌ ቡና፣ ስኳር ወይም የደንበኛ ስም..." autocomplete="off">
+      <p class="muted" id="searchHint" style="margin:8px 0">የዕቃ ስም ወይም የደንበኛ ስም ፈልግ።</p>
+      <div id="searchResults"><div class="empty">ለመፈለግ የዕቃ ወይም የደንበኛ ስም አስገባ።</div></div>
+    </div>
+  </section>
+
+  <footer>ALM Market • Management v4.0 Offline</footer>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script>
+window.addEventListener('error', (ev) => {
+  const diag = document.getElementById('loginDiag');
+  const login = document.getElementById('login');
+  if (login) login.classList.remove('hidden');
+  if (diag) diag.textContent = 'JS Error: ' + (ev.message || 'Unknown');
+});
+</script>
 <script src="./config.js?v=5"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 let lang='am', role='admin', debtFilter='unpaid', toastTimer=null, syncing=false;
-const sb=supabase.createClient(ALM_CONFIG.SUPABASE_URL,ALM_CONFIG.SUPABASE_ANON_KEY);
+const sb=(window.supabase && window.ALM_CONFIG)
+  ? window.supabase.createClient(ALM_CONFIG.SUPABASE_URL,ALM_CONFIG.SUPABASE_ANON_KEY)
+  : null;
 
 const LOCAL_DB_KEY='alm_local_db_v1';
 const AUTH_CACHE_KEY='alm_cached_auth_v1';
@@ -49,29 +806,11 @@ function enqueueOp(fn,args,tempId){
   syncQueue.push({id:tempId||('q_'+Date.now()+'_'+Math.random().toString(36).slice(2,7)),fn,args,at:new Date().toISOString()});
   saveLocalState();
 }
-
-// Toolbar ውስጥ 💱 Sync በተን ከሌለ ጨምር
-(function ensureSyncButton(){
-  const bar=document.querySelector('.toolbar');
-  if(bar && !$('syncBtn')){
-    const b=document.createElement('button');
-    b.className='secondary mini';
-    b.id='syncBtn';
-    b.type='button';
-    b.textContent='💱 Sync';
-    const logout=$('logout');
-    if(logout)logout.after(b);
-    else bar.appendChild(b);
-  }
-})();
-
 function updateSyncBadge(){
   const b=$('syncBtn');
   if(!b)return;
   const pending=syncQueue.length;
-  const online=navigator.onLine;
   b.textContent=syncing?'💱 ...':(pending?`💱 Sync (${pending})`:'💱 Sync');
-  b.title=online?(lang==='am'?'ለማመሳሰል ንካ ወይም ወደታች ሳብ':'Online - tap or pull to sync'):(lang==='am'?'ኦፍላይን (ለማመሳሰል ኢንተርኔት አብራ)':'Offline');
 }
 
 const words={
@@ -142,11 +881,10 @@ function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 function norm(v){return String(v||'').trim().replace(/\s+/g,' ').toLocaleLowerCase()}
 function debtBalance(d){return Math.max(0,round2(Number(d.total||0)-Number(d.paid||0)))}
 function findDebtByName(name){return db.debts.find(d=>norm(d.customer)===norm(name))}
-function findCustomerByName(name){return db.customers.find(c=>norm(c.name)===norm(name))}
 function findProductByName(name){return db.products.find(p=>norm(p.name)===norm(name))}
 function toast(msg){
   const el=$('toast');el.textContent=msg;el.classList.add('show');
-  clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2500);
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2400);
 }
 
 function showProductDuplicateNotice(name){
@@ -395,12 +1133,8 @@ function showAppShell(show){
   document.querySelector('main').classList.toggle('hidden',!show);
 }
 
-// ከ Supabase ሙሉ ዳታ አውርዶ Local DB ያድሳል (Pull-to-Refresh / Sync ሲደረግ ብቻ)
 async function pullFromCloud(){
-  if(!navigator.onLine){
-    toast(lang==='am'?'ኢንተርኔት የለም። ኦፍላይን ዳታ እየታየ ነው።':'Offline. Showing local data.');
-    return false;
-  }
+  if(!sb || !navigator.onLine)return false;
   const {data:{session}}=await sb.auth.getSession();
   if(!session)return false;
   const me=await get(sb.from('alm_profiles').select('role').maybeSingle());
@@ -426,10 +1160,9 @@ async function pullFromCloud(){
   return true;
 }
 
-// 💱 Push pending queue -> Pull latest from Supabase
 async function syncNow(){
   if(syncing)return;
-  if(!navigator.onLine){
+  if(!sb || !navigator.onLine){
     toast(lang==='am'?'ኢንተርኔት አብርተህ እንደገና ሳብ።':'Turn on internet and pull to sync.');
     return;
   }
@@ -437,24 +1170,17 @@ async function syncNow(){
   try{
     const remaining=[];
     for(const job of syncQueue){
-      try{
-        await get(sb.rpc(job.fn,job.args));
-      }catch(e){
-        remaining.push(job);
-      }
+      try{await get(sb.rpc(job.fn,job.args));}
+      catch(e){remaining.push(job);}
     }
     syncQueue=remaining;
     saveLocalState();
     await pullFromCloud();
     toast(t('synced'));
-  }catch(e){
-    alert(e.message||'Sync error');
-  }finally{
-    syncing=false;updateSyncBadge();
-  }
+  }catch(e){alert((e&&e.message)||'Sync error');}
+  finally{syncing=false;updateSyncBadge();}
 }
 
-// መጀመሪያ ሲከፈት፡ የተቀመጠ auth ካለ በ Offline ይከፍታል (online ቢሆንም በራሱ አያስገድድም)
 async function boot(){
   loadLocalState();
   const cached=getCachedAuth();
@@ -462,27 +1188,16 @@ async function boot(){
     role=cached.role;
     showAppShell(true);
     render();
-  }else{
-    showAppShell(false);
-    // የመጀመሪያ ጊዜ ኢሜይል ካለ እና online ከሆነ session አረጋግጥ
-    if(navigator.onLine){
-      const {data:{session}}=await sb.auth.getSession();
-      if(session){
-        const me=await sb.from('alm_profiles').select('role').maybeSingle();
-        if(me.data){
-          role=me.data.role;
-          setCachedAuth({email:session.user.email,role});
-          showAppShell(true);
-          await pullFromCloud();
-        }
-      }
-    }
+    return;
   }
+  showAppShell(false);
 }
 
 const clear=(...ids)=>ids.forEach(i=>$(i).value='');
 
 $('signin').onclick=async()=>{
+  const btn=$('signin');
+  btn.disabled=true;
   try{
     const email=$('email').value.trim(),password=$('pass').value;
     if(!navigator.onLine){
@@ -490,8 +1205,9 @@ $('signin').onclick=async()=>{
       if(cached && norm(cached.email)===norm(email)){
         role=cached.role;clear('pass');showAppShell(true);render();toast('Offline Login ✓');return;
       }
-      return alert('የመጀመሪያ መግቢያ ኢንተርኔት ያስፈልጋል።');
+      alert('የመጀመሪያ መግቢያ ኢንተርኔት ያስፈልጋል።');return;
     }
+    if(!sb)return alert('Supabase config missing');
     await get(sb.auth.signInWithPassword({email,password}));
     const me=await get(sb.from('alm_profiles').select('role').maybeSingle());
     if(!me){alert('ፍቃድ አልተሰጠህም');await sb.auth.signOut();return;}
@@ -499,19 +1215,23 @@ $('signin').onclick=async()=>{
     setCachedAuth({email,role});
     clear('pass');
     showAppShell(true);
-    await pullFromCloud();
-  }catch(e){alert(e.message||'Login failed');}
+    render();
+    try{await pullFromCloud();}catch(e){toast('Sync  later (💱)');}
+  }catch(e){
+    alert((e&&e.message)||'Login failed');
+  }finally{
+    btn.disabled=false;
+  }
 };
 
 $('logout').onclick=async()=>{
-  if(navigator.onLine){try{await sb.auth.signOut();}catch(_){}}
+  if(sb && navigator.onLine){try{await sb.auth.signOut();}catch(_){}}
   setCachedAuth(null);
   location.reload();
 };
 
 $('syncBtn')?.addEventListener('click',syncNow);
 
-// Pull-to-refresh gesture (ወደታች ሲሳብ)
 let touchStartY=0, pulling=false;
 document.addEventListener('touchstart',e=>{
   if(window.scrollY<=0 && e.touches.length===1){touchStartY=e.touches[0].clientY;pulling=true;}
