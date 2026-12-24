@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#1e4d33">
-<title>ALM Market – Management</title>
+<title>ALM Market</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
 <style>
 :root{
   --green:#1e4d33;
@@ -524,7 +527,7 @@ footer{
 <header class="hidden">
   <div class="top">
     <div class="brand">
-      <div class="logo">A</div>
+      <img src="./icon-192.png" alt="ALM" width="44" height="44" style="border-radius:12px">
       <div>ALM MARKET<small>Management</small></div>
     </div>
     <button class="secondary mini" id="langBtn" style="background:#fff;color:var(--green)">English</button>
@@ -537,7 +540,7 @@ footer{
 
 <main class="hidden">
   <div class="toolbar">
-    <span class="pill" id="rolePill">Admin Demo</span>
+    <span class="pill" id="rolePill">Admin</span>
     <button class="danger mini" id="logout">ውጣ</button>
     <select id="role" class="hidden"><option value="admin">Admin</option><option value="staff">Staff</option></select>
   </div>
@@ -1035,7 +1038,7 @@ function searchRender(){
 }
 
 function render(){
-  $('rolePill').textContent=role==='admin'?'Admin Demo':(lang==='am'?'ሰራተኛ Demo':'Staff Demo');
+  $('rolePill').textContent=role==='admin'?'Admin':(lang==='am'?'ሰራተኛ':'Staff');
   $('profitStat').classList.toggle('hidden',role!=='admin');
   $('profitTotal').textContent=money(round2(db.sales.filter(s=>new Date(s.createdAt).toDateString()===new Date().toDateString()).reduce((a,s)=>a+s.total-s.qty*s.cost,0)));
   const today=new Date();
