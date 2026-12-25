@@ -85,3 +85,13 @@ const beep=()=>{try{ac||=new AudioContext();const o=ac.createOscillator(),g=ac.c
 document.addEventListener('click',()=>{try{(ac||=new AudioContext()).resume()}catch(e){}},{once:true});
 const baseAct=act;act=async(fn,args)=>{const ok=await baseAct(fn,args);if(ok&&fn==='sell')beep();return ok};
 })();
+;(()=>{
+const box=document.createElement('div');box.className='panel';
+$('home').append(box);
+const paint=()=>{
+  const low=db.products.filter(p=>p.qty>0&&p.qty<=5);
+  box.classList.toggle('hidden',!low.length);
+  box.innerHTML='<h2>⚠️ ሊያልቁ ያሉ ዕቃዎች</h2>'+low.map(p=>`<div class="row"><span>${esc(p.name)}</span><b>${Number(p.qty.toFixed(3))} ${esc(p.unit)}</b></div>`).join('');
+};
+const base=render;render=(...a)=>{base(...a);paint()};paint();
+})();
