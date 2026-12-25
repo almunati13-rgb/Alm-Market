@@ -4,7 +4,7 @@ const fmt=new Intl.DateTimeFormat('en-US-u-ca-ethiopic',{year:'numeric',month:'n
 const eth=d=>{const o={};fmt.formatToParts(new Date(d)).forEach(p=>o[p.type]=parseInt(p.value));return o};
 const iso=t=>new Date(t).toISOString().slice(0,10),DAY=864e5;
 const today=()=>iso(Date.now()+3*36e5),ago=n=>iso(Date.parse(today())-n*DAY);
-let R,X=[],year,month=0,editing=null,view='rep',per=1,range=null,form=false,paying=null;
+let D=[],R,X=[],year,month=0,editing=null,view='rep',per=1,range=null,form=false,paying=null;
 const btn=document.createElement('button');btn.textContent='📊 ባለቤት';btn.dataset.tab='owner';btn.className='hidden';
 document.querySelector('.tabs').append(btn);
 const sec=document.createElement('section');sec.id='owner';sec.className='hidden';
@@ -14,7 +14,8 @@ const base=render;render=(...a)=>{base(...a);show()};show();
 btn.onclick=()=>{tab('owner');load()};
 async function load(){
   if(!R)sec.innerHTML='<div class="panel">እየጫነ ነው...</div>';
-  const [a,b]=await Promise.all([sb.rpc('alm_report'),sb.from('alm_expenses').select('*').order('paid_on',{ascending:false})]);
+  const [a,b,c]=await Promise.all([sb.rpc('alm_report'),sb.from('alm_expenses').select('*').order('paid_on',{ascending:false}),sb.from('alm_sales').select('name,total,discount,discount_reason,at').gt('discount',0).order('id',{ascending:false}).limit(30)]);
+  D=c.data||[];
   if(a.error||b.error){sec.innerHTML='<div class="notice">መረጃ አልመጣም፦ '+esc((a.error||b.error).message)+'</div>';return}
   R=a.data;X=b.data;year??=eth(today()).year;draw();
 }
@@ -54,6 +55,7 @@ function report(E){
   const years=[...new Set([...R.days.map(d=>d.d),...Object.keys(E),now].map(d=>eth(d).year))].sort();
   const inM=(d,m)=>{const e=eth(d);return e.year===year&&(!m||e.month===m)};
   const dates=month?[...new Set([...R.days.map(d=>d.d),...Object.keys(E)])].filter(d=>inM(d,month)).sort():[];
+  const cut=D.length?`<div class="panel"><h2>የተሰጡ ቅናሾች (የቅርብ 30)</h2>${D.map(x=>`<p>${esc(x.name)} · <b>${money(+x.discount)}</b> · ${esc(x.discount_reason||'')}<br><small class="muted">${et(iso(Date.parse(x.at)+3*36e5))} · የተከፈለበት ዋጋ ${money(+x.total)}</small></p>`).join('')}</div>`:'';
   return `<div class="panel">${[1,7,30,365].map(n=>b(`data-p="${n}"`,P.find(p=>p[0]===n)[1],!range&&per===n)).join('')}
   <select id="oMore">${opts([['','ተጨማሪ ጊዜ...'],...P,['c','ከቀን እስከ ቀን']],range?'c':per)}</select>
   <div id="oCustom" class="hidden">${dateIn('oF','ከቀን',range?range[0]:now)}${dateIn('oT','እስከ ቀን',range?range[1]:now)}<button id="oRange" style="margin-top:12px">አስላ</button></div>
@@ -62,7 +64,7 @@ function report(E){
   <div class="panel"><h2>የወር ዝርዝር</h2><select id="oY">${opts(years.map(y=>[y,y+' ዓ.ም']),year)}</select>
   <p class="muted">ዕለታዊ ዝርዝር ለማየት ወሩን ንካ።</p>${table('ወር',[...MN.map((n,i)=>[n,sum(E,d=>inM(d,i+1)),`data-m="${i+1}"`]),['<b>ድምር</b>',sum(E,d=>inM(d))]])}
   ${month?`<h2>${MN[month-1]} ${year}</h2>`+table('ቀን',dates.map(d=>[eth(d).day,sum({[d]:E[d]||0},y=>y===d)])):''}</div>
-  ${years.length>1?`<div class="panel"><h2>አመታት ንጽጽር</h2>${table('አመት',years.map(y=>[y,sum(E,d=>eth(d).year===y)]))}</div>`:''}`;
+  ${years.length>1?`<div class="panel"><h2>አመታት ንጽጽር</h2>${table('አመት',years.map(y=>[y,sum(E,d=>eth(d).year===y)]))}</div>`:''}`+cut;
 }
 function expenses(){
   const now=today(),f=editing||paying||{kind:'ኪራይ'},from=editing?f.from_date:now;
@@ -117,5 +119,129 @@ sec.onclick=async e=>{
     if(paying){const r=await sb.from('alm_expenses').update({next_due:null}).eq('id',paying.id);if(r.error)alert(r.error.message)}
     close();load();
   }
+};
+})();
+
+// ===== one simple item form: wholesale + retail =====
+(()=>{
+const main=document.querySelector('main');
+const foot=[...main.children].find(e=>e.textContent.includes('Management v'));if(foot)main.append(foot);
+const old=[$('pname').closest('.panel'),$('stockInPanel')];old.forEach(p=>p.style.display='none');
+const PACK={'ኩንታል':100,'ማዳበሪያ':50,'ካርቶን':'','ደርዘን':12,'ጀሪካን':'','ከረጢት':'','ጥቅል':'','box':'','packet':''};
+const UNITS=['kg','liter','pcs','packet','box','ጠርሙስ','ጣሳ','ሜትር','ጀሪካን'];
+const o=(v,n=v)=>`<option value="${v}">${n}</option>`;
+const inp=(id,label,ph='')=>`<div id="${id}W"><label id="${id}L">${label}</label><input id="${id}" type="number" inputmode="decimal" min="0" step="any" placeholder="${ph}"></div>`;
+const card=document.createElement('div');card.className='panel';
+card.innerHTML=`<h2>ዕቃ መመዝገብ / ማሻሻል</h2>
+<label>ዕቃ</label><select id="iPick"></select>
+<label>አሻሻጥ (አማራጭ አቋራጭ)</label><select id="iKind"></select>
+<label>ስም</label><input id="iName" autocomplete="off" placeholder="ለምሳሌ ቡና">
+<label>በችርቻሮ የሚሸጥበት መለኪያ</label><select id="iUnit">${UNITS.map(u=>o(u)).join('')}</select>
+<label>በጅምላ የሚሸጥበት</label><select id="iPack">${o('','ጅምላ የለም')}${Object.keys(PACK).map(u=>o(u)).join('')}</select>
+${inp('iSize','')}${inp('iCost','')}${inp('iPrice','')}${inp('iDisc','','ለምሳሌ 500')}${inp('iBulk','')}${inp('iPacks','')}${inp('iLoose','','0')}
+<div id="iSum" class="notice" style="margin-top:12px"></div>
+<button id="iSave" class="full" style="margin-top:12px">አስቀምጥ</button>`;
+old[0].before(card);
+const item=()=>db.products.find(p=>String(p.id)===$('iPick').value);
+const num=id=>+$(id).value||0;
+function list(){
+  const v=$('iPick').value;
+  $('iPick').innerHTML=o('','＋ አዲስ ዕቃ')+db.products.map(p=>o(p.id,esc(p.name))).join('');
+  $('iPick').value=[...$('iPick').options].some(x=>x.value===v)?v:'';
+}
+function calc(){
+  const u=$('iUnit').value,k=$('iPack').value,size=k?num('iSize'):1,p=item();
+  $('iSizeW').classList.toggle('hidden',!k);$('iBulkW').classList.toggle('hidden',!k);$('iDiscW').classList.toggle('hidden',!k);$('iDiscL').textContent='ለ1 '+k+' የምትቀንሰው (ቅናሽ Br)';$('iLooseW').classList.toggle('hidden',!k);
+  $('iSizeL').textContent='1 '+k+' ስንት '+u+' ነው?';
+  $('iCostL').textContent='የ1 '+(k||u)+' መግዣ ዋጋ';
+  $('iBulkL').textContent='የ1 '+k+' መሸጫ ዋጋ (ጅምላ)';
+  $('iPriceL').textContent='የ1 '+u+' መሸጫ ዋጋ (ችርቻሮ)';
+  $('iPacksL').textContent=(p?'አዲስ የገባ':'ያለህ')+' ብዛት በ'+(k||u);
+  $('iLooseL').textContent='ትርፍራፊ በ'+u+' (ካለ)';
+  const c=size?num('iCost')/size:0,r=num('iPrice'),w=num('iBulk'),add=num('iPacks')*size+(k?num('iLoose'):0);
+  const line=(n,v)=>`<div>${n}፦ <b style="color:var(--${v<0?'red':'green'})">${money(round2(v))}</b></div>`;
+  $('iSum').innerHTML=(p?`<div>አሁን ያለው፦ <b>${p.qty} ${esc(u)}</b></div>`:'')+(c&&r?line('ችርቻሮ ትርፍ በ1 '+u,r-c):'')+
+    (k&&size&&r&&w?`<div>1 ${esc(k)}፦ በችርቻሮ ${money(round2(r*size))} − ቅናሽ ${money(round2(r*size-w))} = <b>${money(w)}</b></div>`:'')+
+    (k&&size&&c&&w?line('ጅምላ ትርፍ በ1 '+k,w-num('iCost'))+(r?line('1 '+k+' በችርቻሮ ቢሸጥ ትርፍ',r*size-num('iCost')):''):'')+
+    (add?`<div>ወደ ክምችት የሚገባ፦ <b>${round6(add)} ${esc(u)}</b></div>`:'');
+}
+function fill(){
+  const p=item();
+  ['iName','iSize','iCost','iDisc','iBulk','iPrice','iPacks','iLoose'].forEach(i=>$(i).value='');
+  $('iPack').value='';$('iUnit').value='kg';
+  if(p){
+    if(![...$('iUnit').options].some(x=>x.value===p.unit))$('iUnit').add(new Option(p.unit,p.unit));
+    const size=+p.bulk_size||0;
+    $('iName').value=p.name;$('iUnit').value=p.unit;$('iPrice').value=p.price;
+    if(size){$('iPack').value=p.bulk_unit;$('iSize').value=size;$('iBulk').value=+p.bulk_price;sync('iBulk')}
+    $('iCost').value=round2(p.cost*(size||1))||'';
+  }
+  calc();
+}
+// wholesale price = retail price × package size − discount; either one can be typed
+const sync=id=>{
+  const full=round2(num('iPrice')*num('iSize'));if(!full||!$('iPack').value)return;
+  if(id==='iBulk')$('iDisc').value=$('iBulk').value===''?'':round2(full-num('iBulk'));
+  else if($('iDisc').value!=='')$('iBulk').value=round2(full-num('iDisc'));
+  else if($('iBulk').value!=='')$('iDisc').value=round2(full-num('iBulk'));
+};
+card.oninput=e=>{if(e.target.id!=='iPick'){sync(e.target.id);calc()}};
+const KINDS=[['በኪሎ እና በኩንታል','kg','ኩንታል',100],['በኪሎ እና በማዳበሪያ','kg','ማዳበሪያ',50],['በሊትር እና በጀሪካን','liter','ጀሪካን',''],['በቁጥር እና በካርቶን','pcs','ካርቶን',''],['በቁጥር እና በደርዘን','pcs','ደርዘን',12],['በኪሎ ብቻ','kg','',''],['በቁጥር ብቻ','pcs','','']];
+$('iKind').innerHTML=o('','— ምረጥ —')+KINDS.map((k,i)=>o(i,k[0])).join('');
+card.onchange=e=>{
+  if(e.target.id==='iKind'){const k=KINDS[e.target.value];if(k){$('iUnit').value=k[1];$('iPack').value=k[2];$('iSize').value=k[3];sync('iSize');calc()}return}
+  if(e.target.id==='iPick')return fill();
+  if(e.target.id==='iPack'){$('iSize').value=PACK[e.target.value]??'';sync('iSize');calc()}
+};
+$('iSave').onclick=async()=>{
+  const p=item(),name=$('iName').value.trim(),u=$('iUnit').value,k=$('iPack').value,size=k?num('iSize'):1,other=name&&findProductByName(name);
+  if(other&&other.id!==p?.id)return alert('ይህ ዕቃ አለ፤ ከ "ዕቃ" ዝርዝር ውስጥ ምረጠው');
+  if(!name||!(size>0)||!(num('iCost')>0)||!(num('iPrice')>0)||(k&&!(num('iBulk')>0)))return alert('ስምና ዋጋዎችን ሙላ');
+  if(k===u)return alert('የችርቻሮ እና የጅምላ መለኪያ መለያየት አለበት');
+  const c=num('iCost')/size;
+  if((num('iPrice')<c||(k&&num('iBulk')<num('iCost')))&&!confirm('መሸጫው ከመግዣው ያንሳል። ይቀመጥ?'))return;
+  const args={p_id:p?p.id:null,p_name:name,p_unit:u,p_price:num('iPrice'),p_cost:c,p_add:round6(num('iPacks')*size+(k?num('iLoose'):0)),b_unit:k};
+  if(k){args.b_size=size;args.b_price=num('iBulk')}
+  if(await saveItem(args)){$('iPick').value='';fill()}
+};
+const show2=()=>card.classList.toggle('hidden',role!=='admin');
+const prev=render;render=(...a)=>{prev(...a);list();show2()};
+jumpToStockUpdate=id=>{list();$('iPick').value=String(id);fill();card.scrollIntoView({behavior:'smooth'})};
+list();fill();show2();
+})();
+
+// ===== discount with a reason at sale time =====
+(()=>{
+const box=document.createElement('div');
+box.innerHTML=`<label>ቅናሽ (Br፣ ካለ)</label><input id="sDisc" type="number" inputmode="decimal" min="0" step="any" placeholder="0">
+<div id="sWhy" class="hidden"><label>የተቀነሰበት ምክንያት (አማራጭ)</label><select id="sReason"><option value="">— ምረጥ —</option><option>በብዛት ስለገዛ</option><option>ቋሚ ደንበኛ</option><option>ድርድር</option><option>የቆየ / የተጎዳ ዕቃ</option><option>ሌላ</option></select><input id="sNote" class="hidden" placeholder="ምክንያቱን ጻፍ" style="margin-top:8px"></div>
+<p id="sNet" class="muted"></p>`;
+$('saleTotalPreview').after(box);
+const gross=()=>{const p=sellList().find(x=>x.id==$('sellProduct').value),e=$('sellUnit');const q=e.dataset.quantity!==undefined?+e.dataset.quantity:parseSaleQuantity(e.value);return p&&q>0?round2(p.price*q):0};
+const show=()=>{const d=+$('sDisc').value||0;$('sWhy').classList.toggle('hidden',!d);$('sNote').classList.toggle('hidden',$('sReason').value!=='ሌላ');const g=gross();$('sNet').innerHTML=d&&g?'የሚከፈለው፦ <b>'+money(round2(g-d))+'</b>':''};
+box.oninput=box.onchange=show;
+const reset=()=>{['sDisc','sReason','sNote'].forEach(i=>$(i).value='');show()};
+const baseApply=applyLocal;
+applyLocal=o=>{
+  const d=o.fn==='sell'&&o.args.p_discount;if(!d)return baseApply(o);
+  const n=db.sales.length;baseApply({...o,args:{...o.args,p_paid:round2(o.args.p_paid+d)}});
+  const s=db.sales[n];if(!s)return;
+  s.total=round2(s.total-d);s.price=round2(s.total/s.qty);s.type=!s.creditAmount?'cash':s.creditAmount>=s.total?'credit':'split';
+};
+const baseAct=act;
+act=async(fn,args)=>{
+  if(fn!=='sell')return baseAct(fn,args);
+  const d=round2(+$('sDisc').value||0);
+  if(!d){const ok=await baseAct(fn,args);if(ok)reset();return ok}
+  if(args.p_item<0){const v=sellList().find(x=>x.id===args.p_item);args={...args,p_item:-args.p_item,p_bulk:true,p_qty:round6(args.p_qty*v.size)}}
+  const p=db.products.find(x=>x.id===args.p_item);
+  if(!p||args.p_qty>p.qty){alert('በቂ ክምችት የለም');return false}
+  const net=round2((args.p_bulk?p.bulk_price/p.bulk_size:p.price)*args.p_qty-d),why=$('sReason').value==='ሌላ'?$('sNote').value.trim():$('sReason').value;
+  if(!(d>0&&net>0)){alert('ቅናሹ ትክክል አይደለም');return false}
+  const paid=$('payType').value==='cash'?net:args.p_paid;
+  if(paid>net){alert('የተከፈለው ከሚከፈለው ይበልጣል');return false}
+  if(paid<net&&!args.p_customer.trim()){alert('የደንበኛ ስም አስገባ');return false}
+  const op={op:crypto.randomUUID(),fn,args:{...args,p_paid:paid,p_discount:d,p_reason:why},at:new Date().toISOString()};
+  setQueue([...queue(),op]);applyLocal(op);render();toast(t('saved'));reset();sync();return true;
 };
 })();
