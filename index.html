@@ -1335,3 +1335,10 @@ load();
 <script src="./ui.js"></script>
 </body>
 </html>
+<script>
+['sellProduct','sellProductSearch'].forEach(id=>['input','change'].forEach(ev=>$(id).addEventListener(ev,()=>{
+  $('sellUnit').value='';
+  delete $('sellUnit').dataset.quantity;
+  updateSalePreview();
+})));
+</script>
