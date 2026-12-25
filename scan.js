@@ -38,6 +38,23 @@ async function scanWith(view,button,done){
   finally{starting=false}
 }
 const start=()=>{out.innerHTML='';return scanWith('scView',$('scStart'),show)};
+// read a code from a gallery picture or screenshot
+function galleryButton(after,view,done){
+  const b=document.createElement('button'),f=document.createElement('input');
+  b.type='button';b.className='secondary full';b.style.marginTop='8px';b.textContent='🖼 ከጋለሪ ምስል ምረጥ';
+  f.type='file';f.accept='image/*';f.hidden=true;
+  after.after(b,f);b.onclick=()=>f.click();
+  f.onchange=async()=>{
+    const file=f.files[0];f.value='';if(!file)return;
+    let reader,text;
+    try{await stop();await lib()}catch(e){return alert('ስካነሩ አልተጫነም፤ ኢንተርኔት አብራና እንደገና ሞክር')}
+    try{reader=new Html5Qrcode(view);text=await reader.scanFile(file,false)}
+    catch(e){return alert('በምስሉ ላይ ኮድ አልተገኘም። ኮዱ በግልጽ የሚታይበት ምስል ምረጥ።')}
+    finally{try{reader?.clear()}catch(e){}}
+    done(text);
+  };
+}
+galleryButton($('scStart'),'scView',text=>{out.innerHTML='';show(text)});
 
 function show(text){
   code=String(text).trim().toUpperCase();if(!code)return;
@@ -150,6 +167,7 @@ function setIntake(text){
 }
 $('inStart').onclick=e=>cam&&camBtn===e.target?stop():scanWith('inView',e.target,setIntake);
 $('inCode').onchange=e=>setIntake(e.target.value);
+galleryButton($('inStart'),'inView',setIntake);
 $('iPick').addEventListener('change',()=>{
   const p=db.products.find(x=>String(x.id)===$('iPick').value);
   if(p)mode(!!p.code);
@@ -224,4 +242,15 @@ $('globalSearch').oninput=searchRender;
 const baseRender=render;
 render=(...a)=>{baseRender(...a);marks()};
 if(db.products.length)render();
+
+})();
+
+// ===== shortcut on the scan tab: receive stock by scanning (admin) =====
+(()=>{
+const b=document.createElement('button');b.type='button';b.id='scIn';b.className='gold full';b.style.marginTop='12px';
+b.textContent='📥 የገባ ዕቃ በscan መዝግብ';
+$('scan').querySelector('.panel').append(b);
+b.onclick=()=>{tab('products');$('mScan').click();$('mScan').closest('.panel').scrollIntoView();$('inStart').click()};
+const show=()=>b.classList.toggle('hidden',role!=='admin');
+const base=render;render=(...a)=>{base(...a);show()};show();
 })();
