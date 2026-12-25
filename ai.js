@@ -39,6 +39,19 @@
     const d=document.createElement('div');d.style.cssText='padding:10px;margin:7px 0;border-radius:12px;background:'+(who==='user'?'var(--green-soft)':'#f1f3f1')+';white-space:pre-wrap';
     d.innerHTML='<b>'+(who==='user'?'You':'ALM AI')+'</b><div>'+esc(text)+'</div>';if(who!=='user'){const b=document.createElement('button');b.type='button';b.textContent='🔊 አንብብ';b.onclick=()=>speak(text);d.append(b)}$ai('almAiChat').append(d);$ai('almAiChat').scrollTop=$ai('almAiChat').scrollHeight;
   };
+  function confirmCard(a){
+    const d=document.createElement('div');d.className='hint';
+    d.innerHTML=`<b>${esc(a.name)}</b><br>${a.field==='price'?'ዋጋ':'ክምችት'}፦ ${esc(a.old)} → <b>${esc(a.value)}</b><br><button type="button">✅ አረጋግጥ</button> <button type="button">❌ ተው</button>`;
+    const [yes,no]=d.querySelectorAll('button');
+    no.onclick=()=>d.remove();
+    yes.onclick=async()=>{
+      yes.disabled=true;
+      const {error}=await sb.rpc('alm_ai_set',{p_id:a.id,p_field:a.field,p_old:a.old,p_value:a.value});
+      if(error){yes.disabled=false;return alert(error.message)}
+      d.textContent='✅ ተቀይሯል፦ '+a.name;load();
+    };
+    $ai('almAiChat').append(d);$ai('almAiChat').scrollTop=$ai('almAiChat').scrollHeight;
+  }
   async function call(message,report=false,media={}){
     if(busy)return;busy=true;
     const status=$ai('almAiStatus');status.textContent='እየተተነተነ ነው… / Analyzing…';
@@ -57,6 +70,7 @@
         <h3>⚠️ የክምችት ማስጠንቀቂያ</h3><ul>${low||'<li>አሁን የተገኘ አስቸኳይ እጥረት የለም</li>'}</ul>`;
       }
       if(data.answer)say(data.answer);
+      (data.actions||[]).forEach(confirmCard);
     }catch(e){
       status.textContent='AI አልተገናኘም። Supabase Edge Function እና GEMINI_API_KEY መዋቀራቸውን ያረጋግጡ።';
       say('ስህተት: '+(e.message||e),'ai');
