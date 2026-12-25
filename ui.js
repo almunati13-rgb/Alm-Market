@@ -95,3 +95,19 @@ const paint=()=>{
 };
 const base=render;render=(...a)=>{base(...a);paint()};paint();
 })();
+;(()=>{
+const box=document.createElement('div');$('home').prepend(box);
+const day=new Intl.DateTimeFormat('am-ET-u-ca-ethiopic-nu-latn',{day:'numeric',month:'long',timeZone:'UTC'});
+let last=0;
+const show=async()=>{
+  last=Date.now();
+  if(role!=='admin'){box.innerHTML='';return}
+  const until=new Date(Date.now()+7*864e5).toISOString().slice(0,10);
+  const {data,error}=await sb.from('alm_expenses').select('*').lte('next_due',until).order('next_due');
+  if(error)return;
+  box.innerHTML=data.map(x=>`<div class="notice">⏰ ${esc(x.kind)} ${esc(x.note||'')}፦ ${money(x.amount)} — መክፈያ ${day.format(new Date(x.next_due))}</div>`).join('');
+};
+$('tabHome').addEventListener('click',show);
+const base=render;render=(...a)=>{base(...a);if(Date.now()-last>60000)show()};
+show();
+})();
