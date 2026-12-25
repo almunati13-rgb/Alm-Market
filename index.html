@@ -55,6 +55,18 @@ header{
   font-weight:800;
   letter-spacing:.3px;
 }
+.logo{
+  background:var(--gold);
+  color:var(--green);
+  width:42px;
+  height:42px;
+  border-radius:12px;
+  display:grid;
+  place-items:center;
+  font-size:22px;
+  font-weight:900;
+  box-shadow:0 2px 8px rgba(0,0,0,.15);
+}
 .brand small{
   display:block;
   font-weight:400;
@@ -511,13 +523,7 @@ footer{
 </style>
 </head>
 <body>
-<div id="login" class="panel" style="max-width:420px;margin:40px auto">
-  <h2>ALM Market</h2>
-  <label>ኢሜይል</label><input id="email" type="email">
-  <label>ፓስወርድ</label><input id="pass" type="password">
-  <button id="signin" class="full" style="margin-top:12px">ግባ</button>
-  <div id="loginDiag" class="muted" style="margin-top:10px;word-break:break-word"></div>
-</div>
+<div id="login" class="panel" style="max-width:420px;margin:40px auto"><h2>ALM Market</h2><label>ኢሜይል</label><input id="email" type="email"><label>ፓስወርድ</label><input id="pass" type="password"><button id="signin" class="full" style="margin-top:12px">ግባ</button></div>
 <header class="hidden">
   <div class="top">
     <div class="brand">
@@ -533,10 +539,10 @@ footer{
 </header>
 
 <main class="hidden">
+  <div id="pending" class="notice hidden" style="margin-bottom:10px"></div>
   <div class="toolbar">
     <span class="pill" id="rolePill">Admin</span>
     <button class="danger mini" id="logout">ውጣ</button>
-    <button class="secondary mini" id="syncBtn" type="button">💱 Sync</button>
     <select id="role" class="hidden"><option value="admin">Admin</option><option value="staff">Staff</option></select>
   </div>
 
@@ -565,7 +571,7 @@ footer{
         <button class="action" data-go="products"><b id="qa1">＋ ዕቃ መመዝገብ</b><span id="qa1s">የዕቃ ስም፣ ዋጋና ክምችት</span></button>
       </div>
     </div>
-    <div class="notice" id="offlineNote">መረጃው በስልክህ (Offline) ይቀመጣል።</div>
+    <div class="notice" id="offlineNote">መረጃው በደመና ዳታቤዝ ላይ ይቀመጣል።</div>
   </section>
 
   <!-- PRODUCTS -->
@@ -595,6 +601,7 @@ footer{
         <div><label id="stockInPriceLab">አዲስ የመሸጫ ዋጋ (አማራጭ)</label><input id="stockInPrice" type="number" min="0" step="any" placeholder="ያለው ይቀመጣል"></div>
       </div>
       <label>መለኪያ ቀይር (ካስፈለገ)</label><select id="stockInUnit"><option value="">ያለው ይቀመጣል</option><option>pcs</option><option>kg</option><option>liter</option><option>packet</option><option>box</option><option>ደርዘን</option><option>ጠርሙስ</option><option>ኩንታል</option><option>ከረጢት</option></select>
+      <label>ስም ቀይር (ካስፈለገ)</label><input id="stockInName" placeholder="ያለው ይቀመጣል">
       <button id="addStock" class="secondary" style="margin-top:14px">ወደ ክምችት ጨምር / ዋጋ አዘምን</button>
       <p class="muted" id="stockInHint" style="margin:8px 0 0">የገባው መጠን አሁን ካለው ቀሪ ዕቃ ላይ ይደመራል፤ ዋጋ ከጨመረ ወይም ከቀነሰ ከላይ ማሻሻል ትችላለህ።</p>
     </div>
@@ -740,78 +747,22 @@ footer{
     </div>
   </section>
 
-  <footer>ALM Market • Management v4.0 Offline</footer>
+  <footer>ALM Market • Management v4.0</footer>
 </main>
 
 <div id="toast" class="toast"></div>
 
-<script>
-window.addEventListener('error', (ev) => {
-  const diag = document.getElementById('loginDiag');
-  const login = document.getElementById('login');
-  if (login) login.classList.remove('hidden');
-  if (diag) diag.textContent = 'JS Error: ' + (ev.message || 'Unknown');
-});
-</script>
 <script src="./config.js?v=5"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let lang='am', role='admin', debtFilter='unpaid', toastTimer=null, syncing=false;
-const sb=(window.supabase && window.ALM_CONFIG)
-  ? window.supabase.createClient(ALM_CONFIG.SUPABASE_URL,ALM_CONFIG.SUPABASE_ANON_KEY)
-  : null;
-
-const LOCAL_DB_KEY='alm_local_db_v1';
-const AUTH_CACHE_KEY='alm_cached_auth_v1';
-const QUEUE_KEY='alm_sync_queue_v1';
-
+let lang='am', role='admin', debtFilter='unpaid', toastTimer=null;
+const sb=supabase.createClient(ALM_CONFIG.SUPABASE_URL,ALM_CONFIG.SUPABASE_ANON_KEY);
 let db={products:[],sales:[],debts:[],customers:[],payments:[]};
-let syncQueue=[];
-
-function loadLocalState(){
-  try{
-    const raw=localStorage.getItem(LOCAL_DB_KEY);
-    if(raw){
-      const parsed=JSON.parse(raw);
-      db={
-        products:parsed.products||[],
-        sales:parsed.sales||[],
-        debts:parsed.debts||[],
-        customers:parsed.customers||[],
-        payments:parsed.payments||[]
-      };
-    }
-  }catch(_){}
-  try{
-    const q=localStorage.getItem(QUEUE_KEY);
-    syncQueue=q?JSON.parse(q):[];
-  }catch(_){syncQueue=[];}
-}
-function saveLocalState(){
-  try{localStorage.setItem(LOCAL_DB_KEY,JSON.stringify(db));}catch(_){}
-  try{localStorage.setItem(QUEUE_KEY,JSON.stringify(syncQueue));}catch(_){}
-  updateSyncBadge();
-}
-function getCachedAuth(){
-  try{return JSON.parse(localStorage.getItem(AUTH_CACHE_KEY)||'null');}catch(_){return null;}
-}
-function setCachedAuth(auth){
-  try{
-    if(auth)localStorage.setItem(AUTH_CACHE_KEY,JSON.stringify(auth));
-    else localStorage.removeItem(AUTH_CACHE_KEY);
-  }catch(_){}
-}
-function enqueueOp(fn,args,tempId){
-  syncQueue.push({id:tempId||('q_'+Date.now()+'_'+Math.random().toString(36).slice(2,7)),fn,args,at:new Date().toISOString()});
-  saveLocalState();
-}
-function updateSyncBadge(){
-  const b=$('syncBtn');
-  if(!b)return;
-  const pending=syncQueue.length;
-  b.textContent=syncing?'💱 ...':(pending?`💱 Sync (${pending})`:'💱 Sync');
-}
+db.customers=db.customers||[];
+db.debts=db.debts||[];
+db.sales=db.sales||[];
+db.products=db.products||[];
 
 const words={
 am:{
@@ -839,9 +790,9 @@ am:{
   newCustomerName:'የደንበኛ ሙሉ ስም',newCustomerPhone:'ስልክ ቁጥር',newCustomerDebt:'የመጀመሪያ ዱቤ (Br) — አማራጭ',
   newCustomerNote:'ማስታወሻ (አማራጭ)',regBtn:'ደንበኛ መዝግብ',regTitle:'የተመዘገቡ ደንበኞች',
   searchTitle:'ዕቃ / ደንበኛ መፈለጊያ',searchHint:'የዕቃ ስም ወይም የደንበኛ ስም ፈልግ።',
-  saved:'ተመዝግቧል (Offline) ✓',synced:'ተመሳስሏል ✓',deleted:'ተሰርዟል',noProducts:'እስካሁን ዕቃ አልተመዘገበም',
+  saved:'ተመዝግቧል ✓',deleted:'ተሰርዟል',noProducts:'እስካሁን ዕቃ አልተመዘገበም',
   noSales:'ሽያጭ የለም',noDebts:'ዱቤ የለም',
-  offline:'መረጃው በስልክህ (Offline) ይቀመጣል። ኢንተርኔት አብርተህ ስትስብ (💱) ከደመና ጋር ይመሳሰላል።'
+  offline:'መረጃው በደመና ዳታቤዝ ላይ ይቀመጣል። ለመመዝገብ ኢንተርኔት ያስፈልጋል።'
 },
 en:{
   welcome:'Welcome to ALM Market!',
@@ -868,9 +819,9 @@ en:{
   newCustomerName:'Full name',newCustomerPhone:'Phone number',newCustomerDebt:'Opening debt (Br) — optional',
   newCustomerNote:'Note (optional)',regBtn:'Register customer',regTitle:'Registered customers',
   searchTitle:'Product / Customer search',searchHint:'Search by product or customer name.',
-  saved:'Saved (Offline) ✓',synced:'Synced ✓',deleted:'Deleted',noProducts:'No products yet',
+  saved:'Saved ✓',deleted:'Deleted',noProducts:'No products yet',
   noSales:'No sales yet',noDebts:'No credit records',
-  offline:'Saved offline on this device. Turn on internet and pull/tap 💱 to sync with Supabase.'
+  offline:'This is a local demo. Data is stored only on this device. Cloud database and secure auth are needed for multi-device use.'
 }};
 
 function t(k){return words[lang][k]||k}
@@ -881,6 +832,7 @@ function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 function norm(v){return String(v||'').trim().replace(/\s+/g,' ').toLocaleLowerCase()}
 function debtBalance(d){return Math.max(0,round2(Number(d.total||0)-Number(d.paid||0)))}
 function findDebtByName(name){return db.debts.find(d=>norm(d.customer)===norm(name))}
+function findCustomerByName(name){return db.customers.find(c=>norm(c.name)===norm(name))}
 function findProductByName(name){return db.products.find(p=>norm(p.name)===norm(name))}
 function toast(msg){
   const el=$('toast');el.textContent=msg;el.classList.add('show');
@@ -888,32 +840,55 @@ function toast(msg){
 }
 
 function showProductDuplicateNotice(name){
-  const box=$('productDuplicateNotice');if(!box)return;
+  const box=$('productDuplicateNotice');
+  if(!box)return;
   const clean=norm(name);
-  if(!clean){box.classList.add('hidden');box.innerHTML='';box.classList.remove('error');$('addProduct').disabled=(role!=='admin');return;}
+  if(!clean){
+    box.classList.add('hidden');
+    box.innerHTML='';
+    box.classList.remove('error');
+    $('addProduct').disabled=(role!=='admin');
+    return;
+  }
   const exact=findProductByName(name);
   const similar=db.products.filter(p=>norm(p.name).includes(clean)&&norm(p.name)!==clean);
   if(exact){
-    box.classList.remove('hidden');box.classList.add('error');
-    box.innerHTML=(lang==='am'
-      ? `<b>⚠️ «${esc(exact.name)}» ቀድሞ ተመዝግቧል!</b><br>ቀሪ ክምችት: <b>${Number(exact.qty.toFixed(3))} ${esc(exact.unit)}</b> • የመሸጫ ዋጋ: <b>${money(exact.price)}</b> • ግዢ: <b>${money(exact.cost)}</b>`
-      : `<b>⚠️ "${esc(exact.name)}" already exists!</b><br>Stock: <b>${Number(exact.qty.toFixed(3))} ${esc(exact.unit)}</b> • Price: <b>${money(exact.price)}</b> • Cost: <b>${money(exact.cost)}</b>`) +
+    box.classList.remove('hidden');
+    box.classList.add('error');
+    box.innerHTML=
+      (lang==='am'
+        ? `<b>⚠️ «${esc(exact.name)}» ቀድሞ ተመዝግቧል!</b><br>ቀሪ ክምችት: <b>${Number(exact.qty.toFixed(3))} ${esc(exact.unit)}</b> • የመሸጫ ዋጋ: <b>${money(exact.price)}</b> • ግዢ: <b>${money(exact.cost)}</b><br>ተመሳሳይ ስም ማስቀመጥ አይፈቀድም። ጥራቱ የተለየ ከሆነ ለምሳሌ <b>«${esc(exact.name)} 1ኛ»</b> ወይም <b>«${esc(exact.name)} 2ኛ»</b> ብለህ ጻፍ።`
+        : `<b>⚠️ "${esc(exact.name)}" already exists!</b><br>Stock: <b>${Number(exact.qty.toFixed(3))} ${esc(exact.unit)}</b> • Price: <b>${money(exact.price)}</b> • Cost: <b>${money(exact.cost)}</b><br>Duplicate names are blocked. For different quality use e.g. <b>"${esc(exact.name)} 1"</b> or <b>"${esc(exact.name)} 2"</b>.`) +
       `<br><button type="button" class="secondary mini" data-jump-stock="${exact.id}">${lang==='am'?'📦 ክምችት ጨምር / ዋጋ አሻሽል':'📦 Add stock / Update price'}</button>`;
-    $('addProduct').disabled=true;return;
+    $('addProduct').disabled=true;
+    return;
   }
-  $('addProduct').disabled=(role!=='admin');box.classList.remove('error');
-  if(similar.length){box.classList.remove('hidden');box.innerHTML=`<b>${lang==='am'?'ተመሳሳይ የተመዘገቡ ዕቃዎች:':'Similar:'}</b> `+similar.slice(0,3).map(p=>`${esc(p.name)} (${money(p.price)})`).join('፣ ');}
-  else{box.classList.add('hidden');box.innerHTML='';}
+  $('addProduct').disabled=(role!=='admin');
+  box.classList.remove('error');
+  if(similar.length){
+    box.classList.remove('hidden');
+    box.innerHTML=`<b>${lang==='am'?'ተመሳሳይ የተመዘገቡ ዕቃዎች:':'Similar existing products:'}</b> `+
+      similar.slice(0,3).map(p=>`${esc(p.name)} (${money(p.price)})`).join('፣ ');
+  }else{
+    box.classList.add('hidden');
+    box.innerHTML='';
+  }
 }
+
 function jumpToStockUpdate(productId){
   const sel=$('stockInProduct');
   if(sel && [...sel.options].some(o=>String(o.value)===String(productId))){
     sel.value=String(productId);
     const p=db.products.find(x=>String(x.id)===String(productId));
-    if(p){$('stockInCost').placeholder=money(p.cost);$('stockInPrice').placeholder=money(p.price);}
-    $('stockInPanel')?.scrollIntoView({behavior:'smooth',block:'center'});$('stockInQty')?.focus();
+    if(p){
+      $('stockInCost').placeholder=money(p.cost);
+      $('stockInPrice').placeholder=money(p.price);
+    }
+    $('stockInPanel')?.scrollIntoView({behavior:'smooth',block:'center'});
+    $('stockInQty')?.focus();
   }
 }
+
 function ethiopianDateTime(value){
   const d=new Date(value);if(isNaN(d))return '—';
   const locale=lang==='am'?'am-ET-u-ca-ethiopic-nu-latn':'en-ET-u-ca-ethiopic-nu-latn';
@@ -924,6 +899,7 @@ function ethiopianDateTime(value){
   const period=h24>=6&&h24<18?(lang==='am'?'ቀን':'Day'):(lang==='am'?'ሌሊት':'Night');
   return `${date} • ${etH}:${min} ${period}`;
 }
+
 function tab(name){
   document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));
   $(name).classList.remove('hidden');
@@ -934,10 +910,12 @@ function dtab(name){
   document.querySelectorAll('[data-dtab]').forEach(b=>b.classList.toggle('active',b.dataset.dtab===name));
   if(name==='dPay')updateSelectedDebtInfo();
 }
+
 function unitOptions(unit){
   if(unit==='kg')return [{label:'1/8 kg (እሩብ ግማሽ)',value:0.125},{label:'1/4 kg (እሩብ)',value:0.25},{label:'1/2 kg (ግማሽ)',value:0.5},...Array.from({length:100},(_,i)=>({label:(i+1)+' kg',value:i+1}))];
   if(unit==='liter')return [...[10,15,20,25,30,50,100,250,500].map(ml=>({label:ml+' ml',value:ml/1000})),...Array.from({length:100},(_,i)=>({label:(i+1)+' liter',value:i+1}))];
-  return Array.from({length:100},(_,i)=>({label:(i+1)+' '+unit,value:i+1}));
+  const n=unit;
+  return Array.from({length:100},(_,i)=>({label:(i+1)+' '+n,value:i+1}));
 }
 function renderSellProductOptions(query=''){
   const sel=$('sellProduct'),prev=sel.value,q=norm(query);
@@ -947,13 +925,13 @@ function renderSellProductOptions(query=''){
   updateSaleOptions();
 }
 function updateSaleOptions(){
-  const p=db.products.find(x=>String(x.id)==String($('sellProduct').value)),box=$('sellUnitOptions');
+  const p=db.products.find(x=>x.id==$('sellProduct').value),box=$('sellUnitOptions');
   if(!p){box.innerHTML='';$('sellUnit').value='';updateSalePreview();return;}
   box.innerHTML=unitOptions(p.unit).map(o=>`<button type="button" data-qty="${o.value}" data-label="${esc(o.label)}"><span>${esc(o.label)}</span><small>${money(p.price*o.value)}</small></button>`).join('');
   updateSalePreview();
 }
 function parseSaleQuantity(raw){
-  const p=db.products.find(x=>String(x.id)==String($('sellProduct').value));if(!p)return 0;
+  const p=db.products.find(x=>x.id==$('sellProduct').value);if(!p)return 0;
   const m=String(raw||'').trim().toLowerCase().replace(/,(?=\d{3}(\D|$))/g,'').replace(',','.').match(/^(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+))?\s*([^\d\s]*)$/);
   if(!m)return 0;
   const u={kg:{kg:1,g:.001,'ኪሎ':1,'ግራም':.001},liter:{liter:1,l:1,ml:.001,'ሊትር':1}}[p.unit]||{[p.unit]:1};
@@ -961,11 +939,12 @@ function parseSaleQuantity(raw){
   return isFinite(n)?round6(n):0;
 }
 function updateSalePreview(){
-  const p=db.products.find(x=>String(x.id)==String($('sellProduct').value)),raw=$('sellUnit').value.trim(),qty=p?parseSaleQuantity(raw):0;
+  const p=db.products.find(x=>x.id==$('sellProduct').value),raw=$('sellUnit').value.trim(),qty=p?parseSaleQuantity(raw):0;
   const total=p?round2(qty*p.price):0;
   $('saleTotalPreview').textContent=p?`${lang==='am'?'ጠቅላላ ዋጋ':'Total'}: ${raw||'0'} × ${money(p.price)} = ${money(total)}`:`${lang==='am'?'ጠቅላላ ዋጋ':'Total'}: 0 Br`;
   $('sellInlineTotal').textContent=money(total);
 }
+
 function updateSelectedDebtInfo(){
   const box=$('selectedDebtInfo'),sel=$('debtCustomer');
   const d=db.debts.find(x=>String(x.id)===String(sel.value));
@@ -974,7 +953,8 @@ function updateSelectedDebtInfo(){
   box.innerHTML=`<b>${esc(d.customer)}</b> — ${lang==='am'?'ቀሪ ዱቤ':'Remaining'}: <b style="color:var(--red)">${money(debtBalance(d))}</b>`;
 }
 function selectDebtForPayment(id){
-  tab('debts');dtab('dPay');
+  tab('debts');
+  dtab('dPay');
   const sel=$('debtCustomer');
   if(sel && [...sel.options].some(o=>String(o.value)===String(id))){
     sel.value=String(id);
@@ -983,12 +963,9 @@ function selectDebtForPayment(id){
     updateSelectedDebtInfo();
   }
 }
-function deleteDebtRecord(id){
+async function deleteDebtRecord(id){
   if(role!=='admin')return alert('Admin ብቻ');
-  if(!confirm('ይህ የዱቤ መዝገብ ይሰረዝ?'))return;
-  db.debts=db.debts.filter(d=>String(d.id)!==String(id));
-  enqueueOp('alm_del_debt',{p_debt:+id});
-  saveLocalState();render();toast(t('deleted'));
+  if(confirm('ይህ የዱቤ መዝገብ ይሰረዝ?'))await run('alm_del_debt',{p_debt:+id});
 }
 function renderDebtCards(){
   const q=norm($('debtSearch').value);
@@ -996,6 +973,7 @@ function renderDebtCards(){
   $('activeDebtCountPill').textContent=`${unpaidCount} ${lang==='am'?'ያልተከፈሉ':'open'}`;
   $('filterUnpaid').className=debtFilter==='unpaid'?'gold mini':'secondary mini';
   $('filterAll').className=debtFilter==='all'?'gold mini':'secondary mini';
+
   let list=db.debts.slice().sort((a,b)=>{
     const ba=debtBalance(a)>0?1:0,bb=debtBalance(b)>0?1:0;
     if(ba!==bb)return bb-ba;
@@ -1003,16 +981,37 @@ function renderDebtCards(){
   });
   if(debtFilter==='unpaid' && !q) list=list.filter(d=>debtBalance(d)>0);
   if(q) list=list.filter(d=>norm(d.customer).includes(q)||norm(d.phone).includes(q));
-  if(!list.length){$('debtCards').innerHTML=`<div class="empty">${q?(lang==='am'?'ይህ ስም ያለው ደንበኛ አልተገኘም።':'No matching customer found.'):t('noDebts')}</div>`;return;}
+
+  if(!list.length){
+    $('debtCards').innerHTML=`<div class="empty">${q?(lang==='am'?'ይህ ስም ያለው ደንበኛ አልተገኘም።':'No matching customer found.'):t('noDebts')}</div>`;
+    return;
+  }
   $('debtCards').innerHTML=list.map(d=>{
     const bal=debtBalance(d),settled=bal<=0;
     return `<div class="debt-card ${settled?'settled':''}">
-      <div class="debt-card-top"><div><p class="debt-name">${esc(d.customer)}</p><div class="debt-meta">${d.phone?`📞 ${esc(d.phone)}`:(lang==='am'?'ስልክ የለም':'No phone')}${settled?` • <span style="color:var(--green);font-weight:700">${lang==='am'?'ተከፍሏል ✓':'Paid ✓'}</span>`:''}</div></div><div class="debt-balance"><small>${lang==='am'?'ቀሪ ዱቤ':'Balance'}</small><strong>${money(bal)}</strong></div></div>
-      <div class="debt-stats"><div><span>${lang==='am'?'ጠቅላላ ዱቤ':'Total'}</span><b>${money(d.total)}</b></div><div><span>${lang==='am'?'የከፈለው':'Paid'}</span><b>${money(d.paid)}</b></div><div><span>${lang==='am'?'ቀን':'Date'}</span><b>${d.createdAt?new Date(d.createdAt).toLocaleDateString():'—'}</b></div></div>
-      <div class="debt-actions">${!settled?`<button type="button" class="mini" data-pay-debt="${d.id}">${lang==='am'?'💵 ክፈል':'💵 Pay'}</button>`:''}<button type="button" class="danger mini" data-del-debt="${d.id}">${lang==='am'?'🗑 ሰርዝ':'🗑 Delete'}</button></div>
+      <div class="debt-card-top">
+        <div>
+          <p class="debt-name">${esc(d.customer)}</p>
+          <div class="debt-meta">${d.phone?`📞 ${esc(d.phone)}`:(lang==='am'?'ስልክ የለም':'No phone')}${settled?` • <span style="color:var(--green);font-weight:700">${lang==='am'?'ተከፍሏል ✓':'Paid ✓'}</span>`:''}</div>
+        </div>
+        <div class="debt-balance">
+          <small>${lang==='am'?'ቀሪ ዱቤ':'Balance'}</small>
+          <strong>${money(bal)}</strong>
+        </div>
+      </div>
+      <div class="debt-stats">
+        <div><span>${lang==='am'?'ጠቅላላ ዱቤ':'Total'}</span><b>${money(d.total)}</b></div>
+        <div><span>${lang==='am'?'የከፈለው':'Paid'}</span><b>${money(d.paid)}</b></div>
+        <div><span>${lang==='am'?'ቀን':'Date'}</span><b>${d.createdAt?new Date(d.createdAt).toLocaleDateString():'—'}</b></div>
+      </div>
+      <div class="debt-actions">
+        ${!settled?`<button type="button" class="mini" data-pay-debt="${d.id}">${lang==='am'?'💵 ክፈል':'💵 Pay'}</button>`:''}
+        <button type="button" class="danger mini" data-del-debt="${d.id}">${lang==='am'?'🗑 ሰርዝ':'🗑 Delete'}</button>
+      </div>
     </div>`;
   }).join('');
 }
+
 function showDuplicateNotice(name,boxId){
   const box=$(boxId);if(!box)return;
   const clean=String(name||'').trim();
@@ -1023,6 +1022,7 @@ function showDuplicateNotice(name,boxId){
   box.innerHTML=`<b>${lang==='am'?'ተመሳሳይ ስም ያለው ያልከፈለ ደንበኛ ተገኝቷል!':'Matching unpaid customer found!'}</b>`+
     matches.slice(0,3).map(d=>`<div style="margin-top:6px"><b>${esc(d.customer)}</b> — <span class="balance">${money(debtBalance(d))}</span><br><button type="button" class="secondary mini" data-existing-debt="${d.id}">${lang==='am'?'ይህን ምረጥ':'Select'}</button></div>`).join('');
 }
+
 function searchRender(){
   const q=norm($('globalSearch').value),out=$('searchResults');
   if(!q){out.innerHTML=`<div class="empty">${lang==='am'?'ለመፈለግ የዕቃ ወይም የደንበኛ ስም አስገባ።':'Enter a product or customer name to search.'}</div>`;return;}
@@ -1038,35 +1038,43 @@ function searchRender(){
   }).join('');
   out.innerHTML=(pHtml+dHtml)||`<div class="empty">${lang==='am'?'የተፈለገው አልተገኘም።':'No matching product or customer found.'}</div>`;
 }
+
 function render(){
   $('rolePill').textContent=role==='admin'?'Admin':(lang==='am'?'ሰራተኛ':'Staff');
   $('profitStat').classList.toggle('hidden',role!=='admin');
+  $('profitTotal').textContent=money(round2(db.sales.filter(s=>new Date(s.createdAt).toDateString()===new Date().toDateString()).reduce((a,s)=>a+s.total-s.qty*s.cost,0)));
   const today=new Date();
-  const isToday=s=>{const d=new Date(s.createdAt||0);return d.getFullYear()===today.getFullYear()&&d.getMonth()===today.getMonth()&&d.getDate()===today.getDate();};
-  $('profitTotal').textContent=money(round2(db.sales.filter(isToday).reduce((a,s)=>a+s.total-s.qty*s.cost,0)));
-  const todaySales=db.sales.filter(isToday);
+  const todaySales=db.sales.filter(s=>{const d=new Date(s.createdAt||0);return d.getFullYear()===today.getFullYear()&&d.getMonth()===today.getMonth()&&d.getDate()===today.getDate();});
   const latest=db.sales.length?db.sales[db.sales.length-1]:null;
   $('salesLabel').textContent=role==='admin'?t('sales'):(lang==='am'?'የአሁን ሽያጭ':'Latest sale');
   $('salesTotal').textContent=role==='admin'?money(round2(todaySales.reduce((a,s)=>a+Number(s.total!=null?s.total:s.qty*s.price),0))):(latest?money(latest.total!=null?latest.total:latest.qty*latest.price):'0 Br');
   $('stockCount').textContent=db.products.length;
   $('debtTotal').textContent=money(round2(db.debts.reduce((a,d)=>a+debtBalance(d),0)));
+
   $('productRows').innerHTML=db.products.map(p=>`<tr><td>${esc(p.name)} (${esc(p.unit)})</td><td>${money(p.price)}</td><td>${role==='admin'?`${Number(p.qty.toFixed(3))} ${esc(p.unit)}`:'••••'}</td><td>${role==='admin'?money(p.cost):'••••'}</td></tr>`).join('')||`<tr><td colspan="4" class="empty">${t('noProducts')}</td></tr>`;
   renderSellProductOptions($('sellProductSearch').value);
   const prevStockIn=$('stockInProduct').value;
   $('stockInProduct').innerHTML=db.products.map(p=>`<option value="${p.id}">${esc(p.name)} (${esc(p.unit)})</option>`).join('');
   if(db.products.some(p=>String(p.id)===String(prevStockIn)))$('stockInProduct').value=prevStockIn;
   const selP=db.products.find(x=>String(x.id)===String($('stockInProduct').value));
-  if(selP){$('stockInCost').placeholder=money(selP.cost);$('stockInPrice').placeholder=money(selP.price);}
+  if(selP){
+    $('stockInCost').placeholder=money(selP.cost);
+    $('stockInPrice').placeholder=money(selP.price);
+  }
   $('saleRows').innerHTML=db.sales.slice().reverse().slice(0,15).map(s=>`<tr><td>${esc(s.name)}</td><td>${esc(s.saleLabel||s.qty+' '+(s.unit||''))}</td><td>${money(s.price)}</td><td><strong>${money(s.total!=null?s.total:s.qty*s.price)}</strong></td><td>${s.type==='credit'?'<span class="pill red">ዱቤ</span>':s.type==='split'?`<span class="pill gold">ከፊል (ዱቤ ${money(s.creditAmount)})</span>`:'<span class="pill">Cash</span>'}</td><td>${s.createdAt?ethiopianDateTime(s.createdAt):'—'}</td><td>${role==='admin'?`<button class="danger mini" data-void="${s.id}">ሰርዝ</button>`:''}</td></tr>`).join('')||`<tr><td colspan="6" class="empty">${t('noSales')}</td></tr>`;
   $('registeredCustomerRows').innerHTML=db.customers.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.phone||'—')}</td><td>${esc(c.note||'—')}</td></tr>`).join('')||`<tr><td colspan="3" class="empty">${lang==='am'?'ደንበኛ አልተመዘገበም':'No customers registered'}</td></tr>`;
   $('customerSuggestions').innerHTML=db.customers.map(c=>`<option value="${esc(c.name)}">`).join('');
   $('debtCustomer').innerHTML=db.debts.filter(d=>debtBalance(d)>0).map(d=>`<option value="${d.id}">${esc(d.customer)} — ${money(debtBalance(d))}</option>`).join('');
-  updateSelectedDebtInfo();renderDebtCards();searchRender();updateSyncBadge();
+  updateSelectedDebtInfo();
+  renderDebtCards();
+  searchRender();
+
   const disabled=role!=='admin';
   ['pcost','pname','punit','pprice','pqty','addStock','stockInCost','stockInPrice'].forEach(id=>$(id).disabled=disabled);
   $('stockInPanel').classList.toggle('hidden',disabled);
   showProductDuplicateNotice($('pname').value);
 }
+
 function applyText(){
   const map={
     welcome:'welcome',sub:'sub',salesLabel:'sales',profitLabel:'profit',stockLabel:'stock',debtLabel:'debt',
@@ -1091,7 +1099,6 @@ function applyText(){
   Object.entries(map).forEach(([id,k])=>{if($(id))$(id).textContent=t(k)});
   $('sellProductSearch').placeholder=t('sellSearchPlaceholder');
   $('debtSearch').placeholder=lang==='am'?'በስም ወይም በስልክ ፈልግ...':'Search by name or phone...';
-  updateSyncBadge();
 }
 
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
@@ -1104,9 +1111,20 @@ $('filterUnpaid').onclick=()=>{debtFilter='unpaid';renderDebtCards()};
 $('filterAll').onclick=()=>{debtFilter='all';renderDebtCards()};
 $('debtCustomer').onchange=updateSelectedDebtInfo;
 $('fillFullDebt').onclick=()=>{const d=db.debts.find(x=>String(x.id)===String($('debtCustomer').value));if(d)$('debtAmount').value=String(debtBalance(d))};
+
 $('pname').addEventListener('input',e=>showProductDuplicateNotice(e.target.value));
-$('productDuplicateNotice').addEventListener('click',e=>{const b=e.target.closest('[data-jump-stock]');if(b)jumpToStockUpdate(b.dataset.jumpStock);});
-$('stockInProduct').onchange=()=>{const p=db.products.find(x=>String(x.id)===String($('stockInProduct').value));if(p){$('stockInCost').placeholder=money(p.cost);$('stockInPrice').placeholder=money(p.price);}};
+$('productDuplicateNotice').addEventListener('click',e=>{
+  const b=e.target.closest('[data-jump-stock]');
+  if(b)jumpToStockUpdate(b.dataset.jumpStock);
+});
+$('stockInProduct').onchange=()=>{
+  const p=db.products.find(x=>String(x.id)===String($('stockInProduct').value));
+  if(p){
+    $('stockInCost').placeholder=money(p.cost);
+    $('stockInPrice').placeholder=money(p.price);
+  }
+};
+
 $('sellProductSearch').oninput=e=>renderSellProductOptions(e.target.value);
 $('sellProduct').onchange=()=>{$('sellUnit').value='';$('sellUnitOptions').classList.add('hidden');updateSaleOptions()};
 $('sellUnit').oninput=()=>{delete $('sellUnit').dataset.quantity;updateSalePreview()};
@@ -1115,156 +1133,63 @@ $('sellUnitOptions').onclick=e=>{
   const b=e.target.closest('button[data-qty]');if(!b)return;
   $('sellUnit').value=(b.dataset.label||'').replace(/\s*\(.+?\)\s*/g,'').trim();
   $('sellUnit').dataset.quantity=b.dataset.qty;
-  $('sellUnitOptions').classList.add('hidden');updateSalePreview();
+  $('sellUnitOptions').classList.add('hidden');
+  updateSalePreview();
 };
-const saleTotal=()=>{const p=db.products.find(x=>String(x.id)==String($('sellProduct').value)),e=$('sellUnit');return p?round2((e.dataset.quantity!==undefined?+e.dataset.quantity:parseSaleQuantity(e.value))*p.price):0};
+const saleTotal=()=>{const p=db.products.find(x=>x.id==$('sellProduct').value),e=$('sellUnit');return p?round2((e.dataset.quantity!==undefined?+e.dataset.quantity:parseSaleQuantity(e.value))*p.price):0};
 let typed='splitPaid';
 function syncSplit(){const other=typed==='splitPaid'?'splitDue':'splitPaid',v=$(typed).value;$(other).value=v===''?'':String(Math.max(0,round2(saleTotal()-v)))}
 ['splitPaid','splitDue'].forEach(id=>$(id).oninput=()=>{typed=id;syncSplit()});
 ['sellUnit','sellUnitOptions','sellProduct','sellProductSearch'].forEach(id=>['input','change','click'].forEach(ev=>$(id).addEventListener(ev,()=>setTimeout(syncSplit))));
-$('stockInProduct').addEventListener('change',()=>$('stockInUnit').value='');
+$('stockInProduct').addEventListener('change',()=>{$('stockInUnit').value='';$('stockInName').value=''});
 $('payType').onchange=()=>{const v=$('payType').value;$('customerWrap').classList.toggle('hidden',v==='cash');$('splitWrap').classList.toggle('hidden',v!=='split');syncSplit()};
 
-async function get(q){const {data,error}=await q;if(error){throw error}return data}
-
-function showAppShell(show){
-  $('login').classList.toggle('hidden',show);
-  document.querySelector('header').classList.toggle('hidden',!show);
-  document.querySelector('main').classList.toggle('hidden',!show);
-}
-
-async function pullFromCloud(){
-  if(!sb || !navigator.onLine)return false;
+async function get(q){const {data,error}=await q;if(error){alert(error.message);throw error}return data}
+async function loadOnline(){
   const {data:{session}}=await sb.auth.getSession();
-  if(!session)return false;
-  const me=await get(sb.from('alm_profiles').select('role').maybeSingle());
-  if(!me)return false;
+  let me=session&&await get(sb.from('alm_profiles').select('role').maybeSingle());
+  if(session&&!me){alert('ፍቃድ አልተሰጠህም');await sb.auth.signOut()}
+  $('login').classList.toggle('hidden',!!me);
+  document.querySelector('header').classList.toggle('hidden',!me);
+  document.querySelector('main').classList.toggle('hidden',!me);
+  if(!me)return;
   role=me.role;
-  setCachedAuth({email:session.user.email,role});
   const admin=role==='admin';
   const [items,sales,debts,pays,costs]=await Promise.all([
     get(sb.from('items').select('*').order('name')),
     get(sb.from('alm_sales').select('*,alm_sale_costs(cost)').order('id',{ascending:false}).limit(1000)),
     get(sb.from('alm_debts').select('*').order('id')),
     get(sb.from('alm_payments').select('*')),
-    admin?get(sb.from('alm_costs').select('*')):[]
-  ]);
+    admin?get(sb.from('alm_costs').select('*')):[]]);
   db.products=items.map(p=>({...p,price:+p.price,qty:+p.qty,cost:+(costs.find(c=>c.item_id===p.id)?.cost||0)}));
   db.sales=sales.reverse().map(s=>{const q=+s.qty,t=+s.total,cr=+s.credit,p=items.find(i=>i.id===s.item_id);
-    return {id:s.id,name:s.name,qty:q,unit:p?.unit||'',total:t,price:round2(t/q),cost:+([s.alm_sale_costs].flat()[0]?.cost||0)/q,creditAmount:cr,type:!cr?'cash':cr>=t?'credit':'split',createdAt:s.at};
-  });
+    return {id:s.id,name:s.name,qty:q,unit:p?.unit||'',total:t,price:round2(t/q),cost:+([s.alm_sale_costs].flat()[0]?.cost||0)/q,creditAmount:cr,type:!cr?'cash':cr>=t?'credit':'split',createdAt:s.at}});
   db.debts=debts.filter(d=>+d.total>0).map(d=>({id:d.id,customer:d.customer,phone:d.phone||'',total:+d.total,paid:+d.paid,createdAt:d.created_at,lastActivity:pays.filter(x=>x.debt_id===d.id).map(x=>x.at).sort().pop()||d.created_at}));
   db.customers=debts.map(d=>({name:d.customer,phone:d.phone,note:d.note}));
-  saveLocalState();
   render();
-  return true;
 }
-
-async function syncNow(){
-  if(syncing)return;
-  if(!sb || !navigator.onLine){
-    toast(lang==='am'?'ኢንተርኔት አብርተህ እንደገና ሳብ።':'Turn on internet and pull to sync.');
-    return;
-  }
-  syncing=true;updateSyncBadge();
-  try{
-    const remaining=[];
-    for(const job of syncQueue){
-      try{await get(sb.rpc(job.fn,job.args));}
-      catch(e){remaining.push(job);}
-    }
-    syncQueue=remaining;
-    saveLocalState();
-    await pullFromCloud();
-    toast(t('synced'));
-  }catch(e){alert((e&&e.message)||'Sync error');}
-  finally{syncing=false;updateSyncBadge();}
+let busy=false;
+async function run(fn,args){
+  if(busy)return false;busy=true;
+  try{await get(sb.rpc(fn,args));await load();toast(t('saved'));return true}catch(e){return false}finally{busy=false}
 }
-
-async function boot(){
-  loadLocalState();
-  const cached=getCachedAuth();
-  if(cached && cached.role){
-    role=cached.role;
-    showAppShell(true);
-    render();
-    return;
-  }
-  showAppShell(false);
-}
-
 const clear=(...ids)=>ids.forEach(i=>$(i).value='');
-
-$('signin').onclick=async()=>{
-  const btn=$('signin');
-  btn.disabled=true;
-  try{
-    const email=$('email').value.trim(),password=$('pass').value;
-    if(!navigator.onLine){
-      const cached=getCachedAuth();
-      if(cached && norm(cached.email)===norm(email)){
-        role=cached.role;clear('pass');showAppShell(true);render();toast('Offline Login ✓');return;
-      }
-      alert('የመጀመሪያ መግቢያ ኢንተርኔት ያስፈልጋል።');return;
-    }
-    if(!sb)return alert('Supabase config missing');
-    await get(sb.auth.signInWithPassword({email,password}));
-    const me=await get(sb.from('alm_profiles').select('role').maybeSingle());
-    if(!me){alert('ፍቃድ አልተሰጠህም');await sb.auth.signOut();return;}
-    role=me.role;
-    setCachedAuth({email,role});
-    clear('pass');
-    showAppShell(true);
-    render();
-    try{await pullFromCloud();}catch(e){toast('Sync  later (💱)');}
-  }catch(e){
-    alert((e&&e.message)||'Login failed');
-  }finally{
-    btn.disabled=false;
-  }
-};
-
-$('logout').onclick=async()=>{
-  if(sb && navigator.onLine){try{await sb.auth.signOut();}catch(_){}}
-  setCachedAuth(null);
-  location.reload();
-};
-
-$('syncBtn')?.addEventListener('click',syncNow);
-
-let touchStartY=0, pulling=false;
-document.addEventListener('touchstart',e=>{
-  if(window.scrollY<=0 && e.touches.length===1){touchStartY=e.touches[0].clientY;pulling=true;}
-},{passive:true});
-document.addEventListener('touchend',e=>{
-  if(!pulling)return;pulling=false;
-  const dy=(e.changedTouches[0]?.clientY||0)-touchStartY;
-  if(window.scrollY<=0 && dy>110)syncNow();
-},{passive:true});
-
-$('addProduct').onclick=()=>{
-  if(role!=='admin')return alert('Admin ብቻ');
+$('signin').onclick=async()=>{await get(sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('pass').value}));clear('pass');load()};
+$('logout').onclick=async()=>{localStorage.removeItem('alm_cache');await sb.auth.signOut();location.reload()};
+$('addProduct').onclick=async()=>{
   const name=$('pname').value.trim();
-  if(!name)return alert('ስም አስገባ');
   if(findProductByName(name))return alert('ይህ ዕቃ አለ');
-  const unit=$('punit').value,price=+$('pprice').value||0,cost=+$('pcost').value||0,qty=+$('pqty').value||0;
-  db.products.push({id:'local_'+Date.now(),name,unit,price,cost,qty});
-  enqueueOp('alm_save_item',{p_id:null,p_name:name,p_unit:unit,p_price:price,p_cost:cost,p_add:qty});
-  saveLocalState();clear('pname','pprice','pcost','pqty');render();toast(t('saved'));
+  if(await saveItem({p_id:null,p_name:name,p_unit:$('punit').value,p_price:+$('pprice').value,p_cost:+$('pcost').value,p_add:+$('pqty').value}))clear('pname','pprice','pcost','pqty');
 };
-
-$('addStock').onclick=()=>{
-  if(role!=='admin')return alert('Admin ብቻ');
-  const p=db.products.find(x=>String(x.id)==String($('stockInProduct').value));if(!p)return;
+$('addStock').onclick=async()=>{
+  const p=db.products.find(x=>x.id==$('stockInProduct').value);if(!p)return;
+  const newName=$('stockInName').value.trim(),other=newName&&findProductByName(newName);
+  if(other&&other.id!==p.id)return alert('ይህ ስም ያለው ዕቃ አለ');
   const v=(i,d)=>$(i).value===''?d:+$(i).value;
-  const addQty=v('stockInQty',0),newCost=v('stockInCost',p.cost),newPrice=v('stockInPrice',p.price),newUnit=$('stockInUnit').value||p.unit;
-  p.qty=round6(p.qty+addQty);p.cost=newCost;p.price=newPrice;p.unit=newUnit;
-  enqueueOp('alm_save_item',{p_id:p.id,p_name:p.name,p_unit:newUnit,p_price:newPrice,p_cost:newCost,p_add:addQty});
-  saveLocalState();clear('stockInQty','stockInCost','stockInPrice','stockInUnit');render();toast(t('saved'));
+  if(await saveItem({p_id:p.id,p_name:newName||p.name,p_unit:$('stockInUnit').value||p.unit,p_price:v('stockInPrice',p.price),p_cost:v('stockInCost',p.cost),p_add:v('stockInQty',0)}))clear('stockInQty','stockInCost','stockInPrice','stockInUnit','stockInName');
 };
-
-$('recordSale').onclick=()=>{
-  const p=db.products.find(x=>String(x.id)==String($('sellProduct').value)),e=$('sellUnit');
+$('recordSale').onclick=async()=>{
+  const p=db.products.find(x=>x.id==$('sellProduct').value),e=$('sellUnit');
   const qty=e.dataset.quantity!==undefined?+e.dataset.quantity:parseSaleQuantity(e.value);
   if(!p||!(qty>0))return alert('ዕቃና መጠን አረጋግጥ');
   const total=round2(qty*p.price),type=$('payType').value;
@@ -1273,51 +1198,17 @@ $('recordSale').onclick=()=>{
     syncSplit();paid=$('splitPaid').value===''?NaN:+$('splitPaid').value;
     if(!(paid>0&&paid<total))return alert('የተከፈለው ከ0 በላይ እና ከ'+money(total)+' በታች መሆን አለበት');
   }
-  const customer=$('customer').value.trim(),phone=$('phone').value.trim();
-  const creditAmount=round2(Math.max(0,total-paid));
-  p.qty=round6(Math.max(0,p.qty-qty));
-  db.sales.push({id:'local_s_'+Date.now(),name:p.name,qty,unit:p.unit,total,price:p.price,cost:p.cost||0,creditAmount,type:creditAmount<=0?'cash':(paid<=0?'credit':'split'),createdAt:new Date().toISOString()});
-  if(creditAmount>0 && customer){
-    let d=findDebtByName(customer);
-    if(d){d.total=round2(d.total+creditAmount);d.lastActivity=new Date().toISOString();}
-    else{db.debts.push({id:'local_d_'+Date.now(),customer,phone,total:creditAmount,paid:0,createdAt:new Date().toISOString(),lastActivity:new Date().toISOString()});}
+  if(await act('sell',{p_item:p.id,p_qty:qty,p_paid:paid,p_customer:$('customer').value,p_phone:$('phone').value})){
+    clear('customer','phone','sellUnit','splitPaid','splitDue');$('splitWrap').classList.add('hidden');delete e.dataset.quantity;$('payType').value='cash';$('customerWrap').classList.add('hidden');updateSalePreview();
   }
-  enqueueOp('alm_sell',{p_item:p.id,p_qty:qty,p_paid:paid,p_customer:customer,p_phone:phone});
-  saveLocalState();
-  clear('customer','phone','sellUnit','splitPaid','splitDue');
-  $('splitWrap').classList.add('hidden');delete e.dataset.quantity;$('payType').value='cash';$('customerWrap').classList.add('hidden');
-  updateSalePreview();render();toast(t('saved'));
 };
-
-$('registerCustomer').onclick=()=>{
-  const name=$('newCustomerName').value.trim(),phone=$('newCustomerPhone').value.trim(),note=$('newCustomerNote').value.trim(),debt=+$('newCustomerDebt').value||0;
-  if(!name)return alert('ስም አስገባ');
-  db.customers.push({name,phone,note});
-  if(debt>0){
-    const existing=findDebtByName(name);
-    if(existing)existing.total=round2(existing.total+debt);
-    else db.debts.push({id:'local_d_'+Date.now(),customer:name,phone,total:debt,paid:0,createdAt:new Date().toISOString(),lastActivity:new Date().toISOString()});
-  }
-  enqueueOp('alm_register',{p_name:name,p_phone:phone,p_note:note,p_debt:debt});
-  saveLocalState();clear('newCustomerName','newCustomerPhone','newCustomerNote','newCustomerDebt');dtab('dList');render();toast(t('saved'));
+$('registerCustomer').onclick=async()=>{
+  if(await act('register',{p_name:$('newCustomerName').value,p_phone:$('newCustomerPhone').value,p_note:$('newCustomerNote').value,p_debt:+$('newCustomerDebt').value})){clear('newCustomerName','newCustomerPhone','newCustomerNote','newCustomerDebt');dtab('dList')}
 };
-
-$('addPayment').onclick=()=>{
-  const id=$('debtCustomer').value,amt=+$('debtAmount').value||0;
-  const d=db.debts.find(x=>String(x.id)===String(id));
-  if(!d||!(amt>0))return alert('መጠን አስገባ');
-  d.paid=round2(d.paid+amt);d.lastActivity=new Date().toISOString();
-  enqueueOp('alm_pay',{p_debt:+id,p_amount:amt});
-  saveLocalState();clear('debtAmount');dtab('dList');render();toast(t('saved'));
+$('addPayment').onclick=async()=>{
+  if(await act('pay',{p_debt:+$('debtCustomer').value,p_amount:+$('debtAmount').value})){clear('debtAmount');dtab('dList')}
 };
-
-$('saleRows').onclick=e=>{
-  const b=e.target.closest('[data-void]');if(!b||!confirm('ሽያጩ ይሰረዝ?'))return;
-  const id=b.dataset.void;
-  db.sales=db.sales.filter(s=>String(s.id)!==String(id));
-  enqueueOp('alm_void_sale',{p_sale:+id});
-  saveLocalState();render();toast(t('deleted'));
-};
+$('saleRows').onclick=e=>{const b=e.target.closest('[data-void]');if(b&&+b.dataset.void<0)return alert('ገና አልተላከም፤ ኢንተርኔት ሲመጣ ሰርዝ');if(b&&confirm('ሽያጩ ይሰረዝ?'))run('alm_void_sale',{p_sale:+b.dataset.void})};
 $('debtCards').addEventListener('click',e=>{
   const pay=e.target.closest('[data-pay-debt]');if(pay)return selectDebtForPayment(pay.dataset.payDebt);
   const del=e.target.closest('[data-del-debt]');if(del)return deleteDebtRecord(del.dataset.delDebt);
@@ -1328,15 +1219,103 @@ $('searchResults').addEventListener('click',e=>{
 });
 $('newCustomerName').addEventListener('input',e=>showDuplicateNotice(e.target.value,'duplicateCustomerNotice'));
 $('customer').addEventListener('input',e=>showDuplicateNotice(e.target.value,'saleDuplicateNotice'));
-$('duplicateCustomerNotice').addEventListener('click',e=>{const b=e.target.closest('[data-existing-debt]');if(!b)return;const d=db.debts.find(x=>String(x.id)===b.dataset.existingDebt);if(d){$('newCustomerName').value=d.customer;$('newCustomerPhone').value=d.phone||'';}});
-$('saleDuplicateNotice').addEventListener('click',e=>{const b=e.target.closest('[data-existing-debt]');if(!b)return;const d=db.debts.find(x=>String(x.id)===b.dataset.existingDebt);if(d){$('customer').value=d.customer;$('phone').value=d.phone||'';}});
-
-window.addEventListener('online',updateSyncBadge);
-window.addEventListener('offline',updateSyncBadge);
-if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{});}
-
+$('duplicateCustomerNotice').addEventListener('click',e=>{
+  const b=e.target.closest('[data-existing-debt]');if(!b)return;
+  const d=db.debts.find(x=>String(x.id)===b.dataset.existingDebt);
+  if(d){$('newCustomerName').value=d.customer;$('newCustomerPhone').value=d.phone||'';}
+});
+$('saleDuplicateNotice').addEventListener('click',e=>{
+  const b=e.target.closest('[data-existing-debt]');if(!b)return;
+  const d=db.debts.find(x=>String(x.id)===b.dataset.existingDebt);
+  if(d){$('customer').value=d.customer;$('phone').value=d.phone||'';}
+});
 applyText();
-boot();
+const read=k=>JSON.parse(localStorage.getItem(k)||'[]');
+const queue=()=>read('alm_queue');
+const setQueue=q=>{localStorage.setItem('alm_queue',JSON.stringify(q));showPending()};
+const names={sell:'ሽያጭ',pay:'ክፍያ',register:'ዱቤ',item:'ዕቃ'};
+const describe=o=>{const a=o.args,p=db.products.find(x=>x.id===a.p_item);return names[o.fn]+' '+(p?p.name+' × '+a.p_qty:a.p_name||a.p_customer||'')+(a.p_amount?' '+money(a.p_amount):'')};
+function showPending(){
+  const q=queue(),f=read('alm_failed'),el=$('pending');el.classList.toggle('hidden',navigator.onLine&&!q.length&&!f.length);
+  el.innerHTML=(navigator.onLine?'':'ኢንተርኔት የለም። ')+(q.length?'ገና ያልተላኩ፦ <b>'+q.length+'</b>':'')+f.map((o,i)=>`<div style="color:var(--red)">አልተቀበለም፦ ${esc(describe(o))} (${esc(o.why)}) <button class="mini" data-retry="${i}">እንደገና</button> <button class="danger mini" data-drop="${i}">አጥፋ</button></div>`).join('');
+}
+function applyLocal(o){
+  const a=o.args,id=-Date.parse(o.at);
+  const debt=name=>db.debts.find(d=>norm(d.customer)===norm(name));
+  const addDebt=(name,phone,amount)=>{let d=debt(name);if(!d)db.debts.push(d={id,customer:name.trim(),phone:phone||'',total:0,paid:0,createdAt:o.at});d.total=round2(d.total+amount);d.lastActivity=o.at};
+  if(o.fn==='sell'){
+    const p=db.products.find(x=>x.id===a.p_item);if(!p)return;
+    const total=round2(p.price*a.p_qty),cr=round2(total-a.p_paid);p.qty=round6(p.qty-a.p_qty);
+    db.sales.push({id,name:p.name,qty:a.p_qty,unit:p.unit,total,price:p.price,cost:p.cost,creditAmount:cr,type:!cr?'cash':cr>=total?'credit':'split',createdAt:o.at});
+    if(cr>0)addDebt(a.p_customer,a.p_phone,cr);
+  }
+  if(o.fn==='pay'){const d=debt(a.p_customer);if(d){d.paid=round2(d.paid+a.p_amount);d.lastActivity=o.at}}
+  if(o.fn==='register'){if(a.p_debt>0)addDebt(a.p_name,a.p_phone,a.p_debt);if(!db.customers.some(c=>norm(c.name)===norm(a.p_name)))db.customers.push({name:a.p_name.trim(),phone:a.p_phone,note:a.p_note})}
+}
+function showApp(){$('login').classList.add('hidden');document.querySelector('header').classList.remove('hidden');document.querySelector('main').classList.remove('hidden')}
+async function refresh(){
+  await loadOnline();
+  if(document.querySelector('main').classList.contains('hidden'))return;
+  localStorage.setItem('alm_cache',JSON.stringify({db,role}));
+  queue().forEach(applyLocal);render();showPending();
+}
+function restore(){
+  const c=JSON.parse(localStorage.getItem('alm_cache')||'null');if(!c)return false;
+  db=c.db;role=c.role;queue().forEach(applyLocal);showApp();render();showPending();return true;
+}
+let syncing=null;
+function sync(){
+  return syncing||=(async()=>{
+    let done=0;
+    while(navigator.onLine){
+      const op=queue().find(o=>o.fn!=='item'||role==='admin');if(!op)break;
+      const {error}=await sb.rpc('alm_apply',{p_op:op.op,p_fn:op.fn,p_args:op.args,p_at:op.at});
+      if(error&&!/^(P0001|22|23)/.test(error.code||''))break;
+      if(error){localStorage.setItem('alm_failed',JSON.stringify([...read('alm_failed'),{...op,why:error.message}]));alert(describe(op)+': '+error.message)}
+      done++;setQueue(queue().filter(o=>o.op!==op.op));
+    }
+    if(done)try{await refresh()}catch(e){}
+  })().finally(()=>syncing=null);
+}
+async function act(fn,args){
+  if(fn==='sell'){
+    const p=db.products.find(x=>x.id===args.p_item),total=p?round2(p.price*args.p_qty):0;
+    if(!p||args.p_qty>p.qty){alert('በቂ ክምችት የለም');return false}
+    if(args.p_paid<total&&!args.p_customer.trim()){alert('የደንበኛ ስም አስገባ');return false}
+  }
+  if(fn==='pay'){
+    const d=db.debts.find(x=>x.id===args.p_debt);
+    if(!d||!(args.p_amount>0)||args.p_amount>debtBalance(d)){alert('መጠኑ ትክክል አይደለም');return false}
+    args={p_customer:d.customer,p_amount:args.p_amount};
+  }
+  if(fn==='register'&&(!args.p_name.trim()||!(args.p_debt>=0))){alert('ስምና መጠን አረጋግጥ');return false}
+  const op={op:crypto.randomUUID(),fn,args,at:new Date().toISOString()};
+  setQueue([...queue(),op]);applyLocal(op);render();toast(t('saved'));
+  sync();return true;
+}
+async function saveItem(args){
+  if(role!=='admin'){alert('Admin ብቻ');return false}
+  if(!args.p_name||!(args.p_price>0)||!(args.p_cost>=0)||!(args.p_add>=0)){alert('ስም፣ ዋጋና ብዛት አረጋግጥ');return false}
+  if(!args.p_id&&queue().some(o=>o.fn==='item'&&norm(o.args.p_name)===norm(args.p_name))){alert('ይህ ዕቃ ለመላክ እየጠበቀ ነው');return false}
+  setQueue([...queue(),{op:crypto.randomUUID(),fn:'item',args,at:new Date().toISOString()}]);
+  toast(t('saved'));sync();return true;
+}
+$('pending').onclick=e=>{
+  const d=e.target.dataset,f=read('alm_failed'),i=d.retry??d.drop;if(i===undefined)return;
+  if(d.drop!==undefined&&!confirm('ይጥፋ?'))return;
+  const [o]=f.splice(+i,1);localStorage.setItem('alm_failed',JSON.stringify(f));
+  if(d.retry!==undefined){delete o.why;setQueue([...queue(),o]);sync()}else showPending();
+};
+async function load(){
+  setQueue(queue().map(o=>o.fn?o:(({p_op,...args})=>({op:p_op,fn:'item',args,at:new Date().toISOString()}))(o)));
+  if(!navigator.onLine&&restore())return;
+  try{await refresh()}catch(e){restore();return}
+  await sync();
+}
+window.addEventListener('online',load);
+window.addEventListener('offline',showPending);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+load();
 </script>
 </body>
 </html>
