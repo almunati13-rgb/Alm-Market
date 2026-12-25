@@ -7,6 +7,8 @@ const eth=d=>{const o={};fmt.formatToParts(new Date(d)).forEach(p=>o[p.type]=par
 const iso=t=>new Date(t).toISOString().slice(0,10),DAY=864e5;
 const today=()=>iso(Date.now()+3*36e5),ago=n=>iso(Date.parse(today())-n*DAY);
 let D=[],R,X=[],year,month=0,editing=null,view='rep',per=1,range=null,form=false,paying=null;
+// deleting happens only in the protected correction center
+document.head.insertAdjacentHTML('beforeend','<style>[data-void],[data-del-debt],[data-jump-del]{display:none!important}</style>');
 const btn=document.createElement('button');btn.textContent='📊 ባለቤት';btn.dataset.tab='owner';btn.className='hidden';
 document.querySelector('.tabs').append(btn);
 const sec=document.createElement('section');sec.id='owner';sec.className='hidden';
@@ -97,6 +99,7 @@ function draw(){
   (view==='rep'?report(perDay()):view==='exp'?expenses():view==='fix'?fix():capital())+
   (view!=='fix'?'<div style="margin-top:120px;text-align:center"><button class="mini secondary" data-v="fix">🛠 ማስተካከያ</button></div>':'');
 }
+sec.oninput=e=>{if(e.target.id==='fQ')e.target.closest('.panel').querySelectorAll(':scope>p').forEach(p=>p.classList.toggle('hidden',!norm(p.textContent).includes(norm(e.target.value))))};
 sec.onchange=e=>{
   const {id,value}=e.target;
   if(id==='fYes')$('fSend').disabled=!e.target.checked;
@@ -107,10 +110,11 @@ sec.onchange=e=>{
 const close=()=>{form=false;editing=paying=null};
 // ===== correction center: password, then review, tick, submit =====
 let open=false,fk='item',sel=null,pend=null,H=[];
-const FL={name:'ስም',qty:'ብዛት',cost:'መግዣ ዋጋ',price:'መሸጫ ዋጋ',bulk_price:'ጅምላ ዋጋ',kind:'አይነት',amount:'መጠን',note:'ማብራሪያ',from_date:'ከ',to_date:'እስከ'};
+const FL={name:'ስም',qty:'ብዛት',cost:'መግዣ ዋጋ',price:'መሸጫ ዋጋ',bulk_price:'ጅምላ ዋጋ',kind:'አይነት',amount:'መጠን',note:'ማብራሪያ',from_date:'ከ',to_date:'እስከ',total:'ጠቅላላ ብር',customer:'ደንበኛ',phone:'ስልክ'};
+let S=[],B=[];
 const show1=(k,v)=>v==null||v===''?'—':k.endsWith('date')?et(v):esc(String(v));
-const rowsOf=()=>fk==='item'?db.products:X;
-const title=x=>fk==='item'?x.name:x.kind+' · '+money(+x.amount)+' '+(x.note||'');
+const rowsOf=()=>({item:db.products,expense:X,sale:S,debt:B})[fk];
+const title=x=>fk==='item'?x.name:fk==='sale'?x.name+' × '+x.qty+' · '+money(+x.total)+' · '+et(iso(Date.parse(x.at)+3*36e5)):fk==='debt'?x.customer+' · ቀሪ '+money(x.total-x.paid):x.kind+' · '+money(+x.amount)+' '+(x.note||'');
 const diff=(o,n)=>Object.keys(n).filter(k=>String(o[k]??'')!==String(n[k]??'')).map(k=>`<div>${FL[k]}፦ <s>${show1(k,o[k])}</s> → <b>${show1(k,n[k])}</b></div>`).join('');
 function fix(){
   if(!open)return `<div class="panel"><h2>🔒 ማስተካከያ</h2><label>ፓስወርድ</label><input id="fPass" type="password"><button id="fOpen" style="margin-top:12px">ክፈት</button></div>`;
@@ -118,17 +122,21 @@ function fix(){
     <p><label><input type="checkbox" id="fYes" style="width:auto"> አዎ፣ ✓ እርግጠኛ ነኝ</label></p><button id="fSend" disabled>Submit</button> <button id="fBack" class="secondary">ተመለስ</button></div>`;
   if(sel){
     const x=sel,f=(k,type='number')=>`<label>${FL[k]}</label><input id="f_${k}" type="${type}" value="${esc(String(x[k]??''))}">`;
-    return `<div class="panel"><h2>${esc(title(x))}</h2>${fk==='item'?f('name','text')+f('qty')+`<p class="muted">ብዛት በ ${esc(x.unit)}</p>`+f('cost')+f('price')+(+x.bulk_size?f('bulk_price'):''):
+    return `<div class="panel"><h2>${esc(title(x))}</h2>${fk==='item'?f('name','text')+f('qty')+`<p class="muted">ብዛት በ ${esc(x.unit)}</p>`+f('cost')+f('price')+(+x.bulk_size?f('bulk_price'):''):fk==='sale'?f('qty')+f('total'):fk==='debt'?f('customer','text')+f('phone','tel')+f('total')+`<p class="muted">እስካሁን የተከፈለ፦ ${money(+x.paid)}</p>`:
       f('kind','text')+f('amount')+f('note','text')+dateIn('fF','ከ',x.from_date)+dateIn('fT','እስከ',x.to_date)}
       <button id="fOk" style="margin-top:14px">✓ ጨርሻለሁ</button> <button id="fCancel" class="secondary">ተው</button>
       <p style="margin-top:40px"><button id="fDel" class="mini danger">ሰርዝ</button></p></div>`;
   }
   const month30=iso(Date.now()-30*DAY);
-  return `<div class="panel"><h2>🛠 ማስተካከያ</h2>${b('data-k="item"','ዕቃዎች',fk==='item')}${b('data-k="expense"','ወጪ',fk==='expense')}
+  return `<div class="panel"><h2>🛠 ማስተካከያ</h2>${b('data-k="item"','ዕቃዎች',fk==='item')}${b('data-k="expense"','ወጪ',fk==='expense')}${b('data-k="sale"','ሽያጮች',fk==='sale')}${b('data-k="debt"','ዱቤ',fk==='debt')}
+    <input id="fQ" type="search" placeholder="ፈልግ...">
     ${rowsOf().map(x=>`<p>${esc(title(x))}<br>${b(`data-s="${x.id}"`,'✎ ምረጥ')}</p>`).join('')||'<p class="muted">ምንም የለም</p>'}</div>
-    <div class="panel"><h2>የለውጥ ታሪክ</h2>${H.map(h=>`<p>${et(iso(Date.parse(h.at)+3*36e5))} · <b>${esc(h.old.name||h.old.kind)}</b> · ${h.new?'ተስተካክሏል'+diff(h.old,h.new):h.restored?'ተሰርዞ ተመልሷል':'ተሰርዟል'}${!h.new&&!h.restored&&h.at>month30?'<br>'+b(`data-r="${h.id}"`,'↩ መልስ'):''}</p>`).join('')||'<p class="muted">ባዶ ነው</p>'}</div>`;
+    <div class="panel"><h2>የለውጥ ታሪክ</h2>${H.map(h=>`<p>${et(iso(Date.parse(h.at)+3*36e5))} · <b>${esc(h.old.name||h.old.customer||h.old.kind)}</b> · ${h.new?'ተስተካክሏል'+diff(h.old,h.new):h.restored?'ተሰርዞ ተመልሷል':'ተሰርዟል'}${!h.new&&!h.restored&&h.at>month30?'<br>'+b(`data-r="${h.id}"`,'↩ መልስ'):''}</p>`).join('')||'<p class="muted">ባዶ ነው</p>'}</div>`;
 }
-const history=async()=>{H=(await sb.from('alm_history').select('*').order('id',{ascending:false}).limit(30)).data||[]};
+const history=async()=>{
+  S=(await sb.from('alm_sales').select('*').order('id',{ascending:false}).limit(200)).data||[];
+  B=(await sb.from('alm_debts').select('*').gt('total',0).order('customer')).data||[];
+  H=(await sb.from('alm_history').select('*').order('id',{ascending:false}).limit(30)).data||[]};
 const done=async()=>{sel=pend=null;await refresh();await history();await load()};
 async function fixClick(t){
   const d=t.dataset;
@@ -147,6 +155,8 @@ async function fixClick(t){
     const v=k=>$('f_'+k).value.trim(),n={};
     if(fk==='item'){n.name=v('name');['qty','cost','price',...(+sel.bulk_size?['bulk_price']:[])].forEach(k=>n[k]=v(k)===''?NaN:+v(k));
       if(!n.name||!(n.qty>=0)||!(n.cost>=0)||!(n.price>0))return alert('የገባውን አረጋግጥ')}
+    else if(fk==='sale'){n.qty=+v('qty');n.total=+v('total');if(!(n.qty>0)||!(n.total>0))return alert('የገባውን አረጋግጥ')}
+    else if(fk==='debt'){Object.assign(n,{customer:v('customer'),phone:v('phone'),total:+v('total')});if(!n.customer||!(n.total>=+sel.paid))return alert('ጠቅላላው ከተከፈለው ማነስ የለበትም')}
     else{Object.assign(n,{kind:v('kind'),amount:+v('amount'),note:v('note'),from_date:read('fF'),to_date:read('fT')});
       if(!n.kind||!(n.amount>0)||!n.from_date||!n.to_date||n.to_date<n.from_date)return alert('የገባውን አረጋግጥ')}
     if(!diff(sel,n))return alert('ምንም አልተቀየረም');
@@ -156,7 +166,7 @@ async function fixClick(t){
   if(t.id==='fSend'||d.r){
     if(d.r&&!confirm('ይመለስ?'))return;
     t.disabled=true;
-    const {error}=d.r?await sb.rpc('alm_restore',{p_id:+d.r}):await sb.rpc('alm_edit',{p_kind:fk,p_id:pend.x.id,p_new:pend.n});
+    const {error}=d.r?await sb.rpc('alm_restore',{p_id:+d.r}):await sb.rpc(fk==='sale'||fk==='debt'?'alm_edit2':'alm_edit',{p_kind:fk,p_id:pend.x.id,p_new:pend.n});
     if(error){t.disabled=false;return alert(error.message)}
     toast(t2());await done();
   }
