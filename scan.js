@@ -5,7 +5,7 @@ let cam=null,code='',starting=false;
 const btn=document.createElement('button');btn.textContent='📷 ስካን';btn.dataset.tab='scan';
 document.querySelector('.tabs').append(btn);
 const sec=document.createElement('section');sec.id='scan';sec.className='hidden';
-sec.innerHTML=`<div class="panel"><h2>📷 በስካን መሸጥ</h2>
+sec.innerHTML=`<div class="panel"><h2>📷 በስካን / በኮድ መመዝገብና መሸጥ</h2>
 <button type="button" id="scStart" class="full" style="margin-top:10px">ካሜራ ክፈት</button>
 <div id="scView" style="margin-top:10px"></div>
 <label>ወይም ኮዱን ጻፍ</label><div style="display:flex;gap:8px"><input id="scCode" placeholder="ALM0001" autocomplete="off"><button type="button" id="scFind">ፈልግ</button></div>
@@ -13,6 +13,7 @@ sec.innerHTML=`<div class="panel"><h2>📷 በስካን መሸጥ</h2>
 const main=document.querySelector('main');
 main.insertBefore(sec,[...main.children].find(e=>e.textContent.includes('Management v'))||null);
 const out=$('scResult');
+const cancel='<button type="button" id="scCancel" class="secondary full" style="margin-top:8px">ተው</button>';
 const find=c=>db.products.find(p=>String(p.code||'').toUpperCase()===c);
 
 async function stop(){
@@ -41,11 +42,15 @@ function show(text){
   $('scCode').value=code;
   const p=find(code);
   if(!p){
-    out.innerHTML=`<div class="panel"><h2>${esc(code)} አልተመዘገበም</h2>`+(role==='admin'
-      ?`<label>ይህ ኮድ የየትኛው ዕቃ ነው?</label><select id="scItem"><option value="">— ዕቃ ምረጥ —</option>${db.products.map(x=>`<option value="${x.id}">${esc(x.name)}${x.code?' ('+esc(x.code)+')':''}</option>`).join('')}</select>
-        <button type="button" id="scLink" class="full" style="margin-top:12px">ኮዱን መዝግብ</button>
-        <p class="muted">ዕቃው ዝርዝር ውስጥ ከሌለ መጀመሪያ በ«ዕቃዎች» ገጽ መዝግበው።</p></div>`
-      :'<p class="muted">ለአስተዳዳሪው ይንገሩ።</p></div>');
+    out.innerHTML=`<div class="panel"><h2 style="color:var(--red)">✗ ${esc(code)} አልተመዘገበም፤ አይሸጥም</h2>`+(role==='admin'
+      ?`<p class="muted">አዲስ ዕቃ ከሆነ ከታች መዝግበው፤ የተሳሳተ ስካን ከሆነ «ተው» በል።</p>
+        <label>የዕቃ ስም</label><input id="nName" autocomplete="off">
+        <label>መለኪያ</label><select id="nUnit">${['pcs','packet','box','ጠርሙስ','kg','liter','ደርዘን'].map(u=>`<option>${u}</option>`).join('')}</select>
+        <label>መግዣ ዋጋ</label><input id="nCost" type="number" inputmode="decimal" min="0" step="any">
+        <label>መሸጫ ዋጋ</label><input id="nPrice" type="number" inputmode="decimal" min="0" step="any">
+        <label>ብዛት</label><input id="nQty" type="number" inputmode="decimal" min="0" step="any">
+        <button type="button" id="scAdd" class="full" style="margin-top:12px">ዕቃውን መዝግብ</button>`
+      :'<p class="muted">ለአስተዳዳሪው ይንገሩ።</p>')+cancel+'</div>';
     return;
   }
   out.innerHTML=`<div class="panel"><h2>${esc(p.name)}</h2>
@@ -55,7 +60,10 @@ function show(text){
   <div id="scCust" class="hidden"><label>የደንበኛ ስም</label><input id="scName" list="customerSuggestions" autocomplete="off"><label>ስልክ (አማራጭ)</label><input id="scPhone" type="tel"></div>
   <div id="scPart" class="hidden"><label>አሁን የከፈለው (Br)</label><input id="scPaid" type="number" inputmode="decimal" min="0" step="any"></div>
   <p>ድምር፦ <b id="scTotal">${money(p.price)}</b></p>
-  <button type="button" id="scSubmit" class="full">Submit · ሽጥ</button></div>`;
+  <button type="button" id="scSubmit" class="full">Submit · ሽጥ</button>${cancel}
+  ${role==='admin'?`<div style="margin-top:28px;border-top:1px solid var(--line)"><label>አዲስ የገባ ብዛት (${esc(p.unit)})</label><input id="scAddQty" type="number" inputmode="decimal" min="0" step="any">
+  <button type="button" id="scStock" class="secondary full" style="margin-top:8px">ክምችት ጨምር</button>
+  <button type="button" id="scUnlink" class="danger mini" style="margin-top:20px">ኮዱን አስወግድ</button></div>`:''}</div>`;
 }
 
 async function submit(t){
@@ -74,16 +82,28 @@ async function submit(t){
   out.innerHTML=`<div class="panel"><h2>✓ ተሸጠ</h2><p>${esc(p.name)} × ${qty} = <b>${money(total)}</b></p><button type="button" id="scNext" class="full">📷 ቀጣይ ስካን</button></div>`;
 }
 
-async function link(t){
-  const id=+$('scItem').value;if(!id)return alert('ዕቃ ምረጥ');
-  const p=db.products.find(x=>x.id===id);
-  if(p.code&&!confirm(p.name+' ኮድ '+p.code+' አለው። በ '+code+' ይቀየር?'))return;
-  if(!navigator.onLine)return alert('ኮድ ለመመዝገብ ኢንተርኔት ያስፈልጋል');
+// server call shared by the admin actions
+async function save(t,fn,args,message){
+  if(!navigator.onLine)return alert('ለዚህ ኢንተርኔት ያስፈልጋል');
   t.disabled=true;
-  const {error}=await sb.rpc('alm_set_code',{p_item:id,p_code:code});
+  const {error}=await sb.rpc(fn,args);
   if(error){t.disabled=false;return alert(error.message)}
-  await refresh();toast('✓ ኮዱ ተመዝግቧል');show(code);
+  await refresh();toast(message);return true;
 }
+async function add(t){
+  const name=$('nName').value.trim(),price=+$('nPrice').value,cost=+$('nCost').value,qty=+$('nQty').value;
+  if(!name||!(price>0)||$('nCost').value===''||!(cost>=0)||!(qty>=0))return alert('ስም፣ ዋጋና ብዛት አረጋግጥ');
+  if(await save(t,'alm_scan_add',{p_code:code,p_name:name,p_unit:$('nUnit').value,p_price:price,p_cost:cost,p_qty:qty},'✓ ዕቃው ተመዝግቧል'))show(code);
+}
+async function restock(t){
+  const p=find(code),n=+$('scAddQty').value;if(!p||!(n>0))return alert('የገባውን ብዛት ጻፍ');
+  if(await save(t,'alm_save_item',{p_id:p.id,p_name:p.name,p_unit:p.unit,p_price:p.price,p_cost:p.cost,p_add:n},'✓ ክምችት ተጨምሯል'))show(code);
+}
+async function unlink(t){
+  const p=find(code);if(!p||!confirm('ኮዱ '+code+' ከ'+p.name+' ይወገድ?'))return;
+  if(await save(t,'alm_set_code',{p_item:p.id,p_code:''},'✓ ኮዱ ተወግዷል'))clearResult();
+}
+function clearResult(){out.innerHTML='';code='';$('scCode').value=''}
 
 sec.addEventListener('click',e=>{
   const t=e.target;
@@ -91,7 +111,10 @@ sec.addEventListener('click',e=>{
   if(t.id==='scNext'){out.innerHTML='';return start()}
   if(t.id==='scFind')return show($('scCode').value);
   if(t.id==='scSubmit')return submit(t);
-  if(t.id==='scLink')return link(t);
+  if(t.id==='scAdd')return add(t);
+  if(t.id==='scStock')return restock(t);
+  if(t.id==='scUnlink')return unlink(t);
+  if(t.id==='scCancel')return clearResult();
 });
 sec.addEventListener('keydown',e=>{if(e.target.id==='scCode'&&e.key==='Enter')show(e.target.value)});
 const update=()=>{
