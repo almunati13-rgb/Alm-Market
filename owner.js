@@ -169,6 +169,7 @@ function fill(){
   const p=item();
   ['iName','iSize','iCost','iDisc','iBulk','iPrice','iPacks','iLoose'].forEach(i=>$(i).value='');
   $('iPack').value='';$('iUnit').value='kg';
+  $('iKind').value='';
   if(p){
     if(![...$('iUnit').options].some(x=>x.value===p.unit))$('iUnit').add(new Option(p.unit,p.unit));
     const size=+p.bulk_size||0;
