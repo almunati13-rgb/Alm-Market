@@ -563,6 +563,7 @@ footer{
 
   <!-- HOME -->
   <section id="home">
+    <div id="outNotice" class="duplicate-notice error hidden"></div>
     <div class="panel">
       <h2 id="quickTitle">ፈጣን አገልግሎቶች</h2>
       <div class="actions">
@@ -1031,7 +1032,7 @@ function searchRender(){
   const debts=db.debts.filter(d=>norm(d.customer).includes(q)||norm(d.phone).includes(q));
   const pHtml=products.map(p=>{
     const sold=db.sales.filter(s=>s.name===p.name).reduce((a,s)=>a+(Number(s.qty)||0),0);
-    return `<div class="resultcard"><h3><span>${esc(p.name)}</span><span class="pill">${esc(p.unit)}</span></h3><div class="resultgrid"><div class="metric"><small>${lang==='am'?'የመሸጫ ዋጋ':'Price'}</small><strong>${money(p.price)} / ${esc(p.unit)}</strong></div>${role==='admin'?`<div class="metric"><small>${lang==='am'?'ቀሪ ክምችት':'Remaining'}</small><strong>${Number(p.qty.toFixed(3))} ${esc(p.unit)}</strong></div><div class="metric"><small>${lang==='am'?'የተሸጠ':'Sold'}</small><strong>${Number(sold.toFixed(3))} ${esc(p.unit)}</strong></div>`:''}</div></div>`;
+    return `<div class="resultcard"><h3><span>${esc(p.name)}</span><span class="pill">${esc(p.unit)}</span></h3><div class="resultgrid"><div class="metric"><small>${lang==='am'?'የመሸጫ ዋጋ':'Price'}</small><strong>${money(p.price)} / ${esc(p.unit)}</strong></div><div class="metric"><small>${lang==='am'?'ቀሪ ክምችት':'Remaining'}</small><strong>${p.qty>0?`${Number(p.qty.toFixed(3))} ${esc(p.unit)}`:outPill()}</strong></div>${role==='admin'?`<div class="metric"><small>${lang==='am'?'የተሸጠ':'Sold'}</small><strong>${Number(sold.toFixed(3))} ${esc(p.unit)}</strong></div>`:''}</div></div>`;
   }).join('');
   const dHtml=debts.map(d=>{
     const bal=debtBalance(d);
@@ -1039,6 +1040,8 @@ function searchRender(){
   }).join('');
   out.innerHTML=(pHtml+dHtml)||`<div class="empty">${lang==='am'?'የተፈለገው አልተገኘም።':'No matching product or customer found.'}</div>`;
 }
+
+function outPill(){return `<span class="pill red">${lang==='am'?'አለቀ':'Out'}</span>`}
 
 function render(){
   $('rolePill').textContent=role==='admin'?'Admin':(lang==='am'?'ሰራተኛ':'Staff');
@@ -1052,7 +1055,10 @@ function render(){
   $('stockCount').textContent=db.products.length;
   $('debtTotal').textContent=money(round2(db.debts.reduce((a,d)=>a+debtBalance(d),0)));
 
-  $('productRows').innerHTML=db.products.map(p=>`<tr><td>${esc(p.name)} (${esc(p.unit)})</td><td>${money(p.price)}</td><td>${role==='admin'?`${Number(p.qty.toFixed(3))} ${esc(p.unit)}`:'••••'}</td><td>${role==='admin'?money(p.cost):'••••'}</td></tr>`).join('')||`<tr><td colspan="4" class="empty">${t('noProducts')}</td></tr>`;
+  $('productRows').innerHTML=db.products.map(p=>`<tr><td>${esc(p.name)} (${esc(p.unit)})</td><td>${money(p.price)}</td><td>${p.qty>0?`${Number(p.qty.toFixed(3))} ${esc(p.unit)}`:outPill()}</td><td>${role==='admin'?money(p.cost):'••••'}</td></tr>`).join('')||`<tr><td colspan="4" class="empty">${t('noProducts')}</td></tr>`;
+  const out=db.products.filter(p=>!(p.qty>0));
+  $('outNotice').classList.toggle('hidden',!out.length);
+  $('outNotice').innerHTML=out.length?`<b>${lang==='am'?'⚠️ ያለቁ ዕቃዎች':'⚠️ Out of stock'} (${out.length}):</b> ${out.map(p=>esc(p.name)).join('፣ ')}${role==='admin'?'':`<br>${lang==='am'?'እባክዎ ለአስተዳዳሪው ይንገሩ።':'Please tell the admin.'}`}`:'';
   renderSellProductOptions($('sellProductSearch').value);
   const prevStockIn=$('stockInProduct').value;
   $('stockInProduct').innerHTML=db.products.map(p=>`<option value="${p.id}">${esc(p.name)} (${esc(p.unit)})</option>`).join('');
