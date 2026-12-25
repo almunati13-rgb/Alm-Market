@@ -13,7 +13,12 @@ const btn=document.createElement('button');btn.textContent='📊 ባለቤት';b
 document.querySelector('.tabs').append(btn);
 const sec=document.createElement('section');sec.id='owner';sec.className='hidden';
 document.querySelector('main').append(sec);
-const show=()=>btn.classList.toggle('hidden',role!=='admin');
+// shortcut at the bottom of the debt tab: opens the correction center on debts
+const fixDebt=document.createElement('div');fixDebt.style.cssText='margin-top:40px;text-align:center';
+fixDebt.innerHTML='<button type="button" class="mini secondary">🛠 ማስተካከያ</button>';
+$('debts').append(fixDebt);
+fixDebt.onclick=()=>{tab('owner');view='fix';fk='debt';open=false;sel=pend=null;load()};
+const show=()=>{btn.classList.toggle('hidden',role!=='admin');fixDebt.classList.toggle('hidden',role!=='admin')};
 const base=render;render=(...a)=>{db.products=db.products.filter(p=>!p.deleted_at);base(...a);show()};show();
 btn.onclick=()=>{tab('owner');view='rep';open=false;sel=pend=null;load()};
 async function load(){
