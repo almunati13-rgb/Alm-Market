@@ -1,3 +1,5 @@
+// show at most 2 decimals (santim) everywhere
+{const m=money;money=n=>m(round2(n))}
 (()=>{
 const MN=['መስከረም','ጥቅምት','ኅዳር','ታኅሣሥ','ጥር','የካቲት','መጋቢት','ሚያዝያ','ግንቦት','ሰኔ','ሐምሌ','ነሐሴ','ጳጉሜን'];
 const fmt=new Intl.DateTimeFormat('en-US-u-ca-ethiopic',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'});
@@ -68,7 +70,7 @@ function report(E){
 }
 function expenses(){
   const now=today(),f=editing||paying||{kind:'ኪራይ'},from=editing?f.from_date:now;
-  const dur=[...nums(1,6).map(([n])=>[n,n+' ወር']),...nums(1,6).map(([n])=>[n*12,n+' አመት']),['c','ራሴ ቀን ልምረጥ']];
+  const dur=[['d1','1 ቀን (በዕለቱ ብቻ)'],['d2','2 ቀን'],['d3','3 ቀን'],['d7','7 ቀን'],['d15','15 ቀን'],...nums(1,6).map(([n])=>[n,n+' ወር']),...nums(1,6).map(([n])=>[n*12,n+' አመት']),['c','ራሴ ቀን ልምረጥ']];
   if(!form)return `<button id="oNew" class="full">＋ ወጪ ጨምር</button><div class="panel"><h2>የወጪ መዝገብ</h2>${X.map(x=>`<p>${esc(x.kind)} · <b>${money(x.amount)}</b> ${esc(x.note)}<br><small class="muted">${et(x.from_date)} – ${et(x.to_date)}</small><br>${b(`data-e="${x.id}"`,'አስተካክል')}${b(`data-d="${x.id}"`,'ሰርዝ')}${x.next_due?b(`data-pay="${x.id}"`,'ቀጣዩን ክፈል'):''}</p>`).join('')||'<p class="muted">ገና ወጪ አልተመዘገበም።</p>'}</div>`;
   return `<div class="panel"><h2>${editing?'ወጪ አስተካክል':'አዲስ ወጪ'}</h2>
   <label>አይነት</label><select id="oK">${opts(['ኪራይ','ደሞዝ','ግብር','ህክምና','ሌላ'].map(n=>[n,n]),f.kind)}</select>
@@ -110,7 +112,8 @@ sec.onclick=async e=>{
   if(d.d&&confirm('ይሰረዝ?')){const {error}=await sb.from('alm_expenses').delete().eq('id',d.d);if(error)alert(error.message);load()}
   if(t.id==='oSave'){
     const from=read('oS'),len=$('oL').value,next=read('oD');let to=len==='c'?read('oE'):null;
-    if(from&&len!=='c'){const s=eth(from),i=s.year*12+s.month-1+ +len;to=iso(Date.parse(toG(Math.floor(i/12),i%12+1,s.day))-DAY)}
+    if(from&&len[0]==='d')to=iso(Date.parse(from)+(len.slice(1)-1)*DAY);
+    else if(from&&len!=='c'){const s=eth(from),i=s.year*12+s.month-1+ +len;to=iso(Date.parse(toG(Math.floor(i/12),i%12+1,s.day))-DAY)}
     const v={kind:$('oK').value,amount:+$('oA').value,paid_on:read('oP'),from_date:from,to_date:to,next_due:next,note:$('oN').value.trim()};
     if(!(v.amount>0)||!v.paid_on||!from||!to||to<from||next===undefined)return alert('መጠኑንና ቀኖቹን አረጋግጥ');
     t.disabled=true;
