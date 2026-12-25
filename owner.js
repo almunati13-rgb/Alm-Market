@@ -56,7 +56,12 @@ function report(E){
   const now=today(),r=range?sum(E,d=>d>=range[0]&&d<=range[1]):sum(E,d=>d>=ago(per-1)&&d<=now);
   const years=[...new Set([...R.days.map(d=>d.d),...Object.keys(E),now].map(d=>eth(d).year))].sort();
   const inM=(d,m)=>{const e=eth(d);return e.year===year&&(!m||e.month===m)};
-  const dates=month?[...new Set([...R.days.map(d=>d.d),...Object.keys(E)])].filter(d=>inM(d,month)).sort():[];
+  // every day of the opened month; Pagume has 5 or 6 days
+  const len=m=>m<13?30:(Date.parse(toG(year+1,1,1))-Date.parse(toG(year,13,1)))/DAY;
+  const rows=MN.flatMap((n,i)=>{
+    const m=i+1,open=month===m,row=[n+(open?' ▴':' ▾'),sum(E,d=>inM(d,m)),`data-m="${m}"`];
+    return open?[row,...nums(1,len(m)).map(([day])=>{const g=toG(year,m,day);return ['&nbsp;&nbsp;&nbsp;ቀን '+day,sum({[g]:E[g]||0},y=>y===g),'style="background:rgba(0,0,0,.04)"']})]:[row];
+  });
   const cut=D.length?`<div class="panel"><h2>የተሰጡ ቅናሾች (የቅርብ 30)</h2>${D.map(x=>`<p>${esc(x.name)} · <b>${money(+x.discount)}</b> · ${esc(x.discount_reason||'')}<br><small class="muted">${et(iso(Date.parse(x.at)+3*36e5))} · የተከፈለበት ዋጋ ${money(+x.total)}</small></p>`).join('')}</div>`:'';
   return `<div class="panel">${[1,7,30,365].map(n=>b(`data-p="${n}"`,P.find(p=>p[0]===n)[1],!range&&per===n)).join('')}
   <select id="oMore">${opts([['','ተጨማሪ ጊዜ...'],...P,['c','ከቀን እስከ ቀን']],range?'c':per)}</select>
@@ -64,8 +69,7 @@ function report(E){
   ${range?`<p class="muted">${et(range[0])} – ${et(range[1])}</p>`:''}</div>
   <div class="grid">${card('ሽያጭ',money(r.s))}${card('ትርፍ',money(r.p))}${card('ወጪ',money(r.x))}${card('የተጣራ ትርፍ',net(r))}</div>
   <div class="panel"><h2>የወር ዝርዝር</h2><select id="oY">${opts(years.map(y=>[y,y+' ዓ.ም']),year)}</select>
-  <p class="muted">ዕለታዊ ዝርዝር ለማየት ወሩን ንካ።</p>${table('ወር',[...MN.map((n,i)=>[n,sum(E,d=>inM(d,i+1)),`data-m="${i+1}"`]),['<b>ድምር</b>',sum(E,d=>inM(d))]])}
-  ${month?`<h2>${MN[month-1]} ${year}</h2>`+table('ቀን',dates.map(d=>[eth(d).day,sum({[d]:E[d]||0},y=>y===d)])):''}</div>
+  <p class="muted">የየቀኑን ውጤት ለማየት ወሩን (▾) ንካ።</p>${table('ወር',[...rows,['<b>ድምር</b>',sum(E,d=>inM(d))]])}</div>
   ${years.length>1?`<div class="panel"><h2>አመታት ንጽጽር</h2>${table('አመት',years.map(y=>[y,sum(E,d=>eth(d).year===y)]))}</div>`:''}`+cut;
 }
 function expenses(){
@@ -101,7 +105,7 @@ sec.onchange=e=>{
 const close=()=>{form=false;editing=paying=null};
 sec.onclick=async e=>{
   const t=e.target,d=t.dataset,row=t.closest('[data-m]'),find=id=>X.find(x=>x.id==id);
-  if(row){month=+row.dataset.m;return draw()}
+  if(row){month=month===+row.dataset.m?0:+row.dataset.m;return draw()}
   if(d.v){view=d.v;close();return draw()}
   if(d.p){per=+d.p;range=null;return draw()}
   if(t.id==='oRange'){const a=read('oF'),z=read('oT');if(!a||!z||z<a)return alert('ቀኖቹን አረጋግጥ');range=[a,z];return draw()}
