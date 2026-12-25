@@ -584,7 +584,7 @@ footer{
           <input id="pname" placeholder="ለምሳሌ ስኳር" autocomplete="off">
           <div id="productDuplicateNotice" class="duplicate-notice hidden" aria-live="polite"></div>
         </div>
-        <div><label id="unitLab">መለኪያ</label><select id="punit"><option>pcs</option><option>kg</option><option>liter</option><option>packet</option><option>box</option><option>ደርዘን</option><option>ጠርሙስ</option><option>ኩንታል</option><option>ከረጢት</option></select></div>
+        <div><label id="unitLab">መለኪያ</label><select id="punit"><option>pcs</option><option>kg</option><option>liter</option><option>packet</option><option>box</option><option>ደርዘን</option><option>ጠርሙስ</option><option>ኩንታል</option><option>ከረጢት</option><option>ጣሳ</option><option>ጥቅል</option><option>ጀሪካን</option><option>ማዳበሪያ</option><option>ካርቶን</option><option>ሜትር</option></select></div>
         <div><label id="costLab">የግዢ ዋጋ (Admin ብቻ)</label><input id="pcost" type="number" min="0" step="any" placeholder="0"></div>
         <div><label id="priceLab">የመሸጫ ዋጋ</label><input id="pprice" type="number" min="0" step="any" placeholder="0"></div>
         <div><label id="qtyLab">የመጀመሪያ ብዛት</label><input id="pqty" type="number" min="0" step="any" value="0"></div>
@@ -600,8 +600,9 @@ footer{
         <div><label id="stockInCostLab">አዲስ የግዢ ዋጋ (አማራጭ)</label><input id="stockInCost" type="number" min="0" step="any" placeholder="ያለው ይቀመጣል"></div>
         <div><label id="stockInPriceLab">አዲስ የመሸጫ ዋጋ (አማራጭ)</label><input id="stockInPrice" type="number" min="0" step="any" placeholder="ያለው ይቀመጣል"></div>
       </div>
-      <label>መለኪያ ቀይር (ካስፈለገ)</label><select id="stockInUnit"><option value="">ያለው ይቀመጣል</option><option>pcs</option><option>kg</option><option>liter</option><option>packet</option><option>box</option><option>ደርዘን</option><option>ጠርሙስ</option><option>ኩንታል</option><option>ከረጢት</option></select>
+      <label>መለኪያ ቀይር (ካስፈለገ)</label><select id="stockInUnit"><option value="">ያለው ይቀመጣል</option><option>pcs</option><option>kg</option><option>liter</option><option>packet</option><option>box</option><option>ደርዘን</option><option>ጠርሙስ</option><option>ኩንታል</option><option>ከረጢት</option><option>ጣሳ</option><option>ጥቅል</option><option>ጀሪካን</option><option>ማዳበሪያ</option><option>ካርቶን</option><option>ሜትር</option></select>
       <label>ስም ቀይር (ካስፈለገ)</label><input id="stockInName" placeholder="ያለው ይቀመጣል">
+      <label><b>ጅምላ ዋጋ</b> (ካለ)</label><select id="bUnit"><option value="">ያለው ይቀመጣል</option><option value="none">ጅምላ የለም</option><option>ማዳበሪያ</option><option>ካርቶን</option><option>ደርዘን</option><option>ጀሪካን</option><option>ጥቅል</option><option>ከረጢት</option><option>box</option><option>packet</option><option>ኩንታል</option></select><label>አንዱ ጅምላ በውስጡ ስንት ነው?</label><input id="bSize" type="number" inputmode="decimal" placeholder="ለምሳሌ 50"><label>የአንዱ ጅምላ ዋጋ (Br)</label><input id="bPrice" type="number" inputmode="decimal">
       <button id="addStock" class="secondary" style="margin-top:14px">ወደ ክምችት ጨምር / ዋጋ አዘምን</button>
       <p class="muted" id="stockInHint" style="margin:8px 0 0">የገባው መጠን አሁን ካለው ቀሪ ዕቃ ላይ ይደመራል፤ ዋጋ ከጨመረ ወይም ከቀነሰ ከላይ ማሻሻል ትችላለህ።</p>
     </div>
@@ -919,19 +920,19 @@ function unitOptions(unit){
 }
 function renderSellProductOptions(query=''){
   const sel=$('sellProduct'),prev=sel.value,q=norm(query);
-  const matches=db.products.filter(p=>!q||norm(p.name).includes(q));
+  const matches=sellList().filter(p=>!q||norm(p.name).includes(q));
   sel.innerHTML=matches.map(p=>`<option value="${p.id}">${esc(p.name)} — ${money(p.price)} / ${esc(p.unit)} (${Number(p.qty.toFixed(3))} ${esc(p.unit)} ${lang==='am'?'ቀሪ':'left'})</option>`).join('');
   if(matches.some(p=>String(p.id)===String(prev)))sel.value=prev;else if(matches.length)sel.selectedIndex=0;
   updateSaleOptions();
 }
 function updateSaleOptions(){
-  const p=db.products.find(x=>x.id==$('sellProduct').value),box=$('sellUnitOptions');
+  const p=sellList().find(x=>x.id==$('sellProduct').value),box=$('sellUnitOptions');
   if(!p){box.innerHTML='';$('sellUnit').value='';updateSalePreview();return;}
   box.innerHTML=unitOptions(p.unit).map(o=>`<button type="button" data-qty="${o.value}" data-label="${esc(o.label)}"><span>${esc(o.label)}</span><small>${money(p.price*o.value)}</small></button>`).join('');
   updateSalePreview();
 }
 function parseSaleQuantity(raw){
-  const p=db.products.find(x=>x.id==$('sellProduct').value);if(!p)return 0;
+  const p=sellList().find(x=>x.id==$('sellProduct').value);if(!p)return 0;
   const m=String(raw||'').trim().toLowerCase().replace(/,(?=\d{3}(\D|$))/g,'').replace(',','.').match(/^(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+))?\s*([^\d\s]*)$/);
   if(!m)return 0;
   const u={kg:{kg:1,g:.001,'ኪሎ':1,'ግራም':.001},liter:{liter:1,l:1,ml:.001,'ሊትር':1}}[p.unit]||{[p.unit]:1};
@@ -939,7 +940,7 @@ function parseSaleQuantity(raw){
   return isFinite(n)?round6(n):0;
 }
 function updateSalePreview(){
-  const p=db.products.find(x=>x.id==$('sellProduct').value),raw=$('sellUnit').value.trim(),qty=p?parseSaleQuantity(raw):0;
+  const p=sellList().find(x=>x.id==$('sellProduct').value),raw=$('sellUnit').value.trim(),qty=p?parseSaleQuantity(raw):0;
   const total=p?round2(qty*p.price):0;
   $('saleTotalPreview').textContent=p?`${lang==='am'?'ጠቅላላ ዋጋ':'Total'}: ${raw||'0'} × ${money(p.price)} = ${money(total)}`:`${lang==='am'?'ጠቅላላ ዋጋ':'Total'}: 0 Br`;
   $('sellInlineTotal').textContent=money(total);
@@ -1136,12 +1137,12 @@ $('sellUnitOptions').onclick=e=>{
   $('sellUnitOptions').classList.add('hidden');
   updateSalePreview();
 };
-const saleTotal=()=>{const p=db.products.find(x=>x.id==$('sellProduct').value),e=$('sellUnit');return p?round2((e.dataset.quantity!==undefined?+e.dataset.quantity:parseSaleQuantity(e.value))*p.price):0};
+const saleTotal=()=>{const p=sellList().find(x=>x.id==$('sellProduct').value),e=$('sellUnit');return p?round2((e.dataset.quantity!==undefined?+e.dataset.quantity:parseSaleQuantity(e.value))*p.price):0};
 let typed='splitPaid';
 function syncSplit(){const other=typed==='splitPaid'?'splitDue':'splitPaid',v=$(typed).value;$(other).value=v===''?'':String(Math.max(0,round2(saleTotal()-v)))}
 ['splitPaid','splitDue'].forEach(id=>$(id).oninput=()=>{typed=id;syncSplit()});
 ['sellUnit','sellUnitOptions','sellProduct','sellProductSearch'].forEach(id=>['input','change','click'].forEach(ev=>$(id).addEventListener(ev,()=>setTimeout(syncSplit))));
-$('stockInProduct').addEventListener('change',()=>{$('stockInUnit').value='';$('stockInName').value=''});
+$('stockInProduct').addEventListener('change',()=>{$('stockInUnit').value='';$('stockInName').value='';$('bUnit').value=$('bSize').value=$('bPrice').value=''});
 $('payType').onchange=()=>{const v=$('payType').value;$('customerWrap').classList.toggle('hidden',v==='cash');$('splitWrap').classList.toggle('hidden',v!=='split');syncSplit()};
 
 async function get(q){const {data,error}=await q;if(error){alert(error.message);throw error}return data}
@@ -1186,10 +1187,14 @@ $('addStock').onclick=async()=>{
   const newName=$('stockInName').value.trim(),other=newName&&findProductByName(newName);
   if(other&&other.id!==p.id)return alert('ይህ ስም ያለው ዕቃ አለ');
   const v=(i,d)=>$(i).value===''?d:+$(i).value;
-  if(await saveItem({p_id:p.id,p_name:newName||p.name,p_unit:$('stockInUnit').value||p.unit,p_price:v('stockInPrice',p.price),p_cost:v('stockInCost',p.cost),p_add:v('stockInQty',0)}))clear('stockInQty','stockInCost','stockInPrice','stockInUnit','stockInName');
+  const bu=$('bUnit').value,bs=+$('bSize').value||+p.bulk_size,bp=+$('bPrice').value||+p.bulk_price,extra={};
+  if(bu||$('bSize').value||$('bPrice').value){
+    if(bu==='none')extra.b_unit='';else{extra.b_unit=bu||p.bulk_unit;extra.b_size=bs;extra.b_price=bp;if(!extra.b_unit||!(bs>0)||!(bp>0))return alert('የጅምላ መለኪያ፣ ብዛትና ዋጋ ሙላ')}
+  }
+  if(await saveItem({...extra,p_id:p.id,p_name:newName||p.name,p_unit:$('stockInUnit').value||p.unit,p_price:v('stockInPrice',p.price),p_cost:v('stockInCost',p.cost),p_add:v('stockInQty',0)}))clear('stockInQty','stockInCost','stockInPrice','stockInUnit','stockInName','bUnit','bSize','bPrice');
 };
 $('recordSale').onclick=async()=>{
-  const p=db.products.find(x=>x.id==$('sellProduct').value),e=$('sellUnit');
+  const p=sellList().find(x=>x.id==$('sellProduct').value),e=$('sellUnit');
   const qty=e.dataset.quantity!==undefined?+e.dataset.quantity:parseSaleQuantity(e.value);
   if(!p||!(qty>0))return alert('ዕቃና መጠን አረጋግጥ');
   const total=round2(qty*p.price),type=$('payType').value;
@@ -1230,6 +1235,7 @@ $('saleDuplicateNotice').addEventListener('click',e=>{
   if(d){$('customer').value=d.customer;$('phone').value=d.phone||'';}
 });
 applyText();
+function sellList(){return db.products.flatMap(p=>+p.bulk_size>0?[p,{...p,id:-p.id,name:p.name+' (ጅምላ፦ '+p.bulk_size+' '+p.unit+')',unit:p.bulk_unit,price:+p.bulk_price,cost:p.cost*p.bulk_size,size:+p.bulk_size,qty:Math.floor(p.qty/p.bulk_size*100)/100}]:[p])}
 const read=k=>JSON.parse(localStorage.getItem(k)||'[]');
 const queue=()=>read('alm_queue');
 const setQueue=q=>{localStorage.setItem('alm_queue',JSON.stringify(q));showPending()};
@@ -1245,8 +1251,8 @@ function applyLocal(o){
   const addDebt=(name,phone,amount)=>{let d=debt(name);if(!d)db.debts.push(d={id,customer:name.trim(),phone:phone||'',total:0,paid:0,createdAt:o.at});d.total=round2(d.total+amount);d.lastActivity=o.at};
   if(o.fn==='sell'){
     const p=db.products.find(x=>x.id===a.p_item);if(!p)return;
-    const total=round2(p.price*a.p_qty),cr=round2(total-a.p_paid);p.qty=round6(p.qty-a.p_qty);
-    db.sales.push({id,name:p.name,qty:a.p_qty,unit:p.unit,total,price:p.price,cost:p.cost,creditAmount:cr,type:!cr?'cash':cr>=total?'credit':'split',createdAt:o.at});
+    const unitPrice=a.p_bulk?p.bulk_price/p.bulk_size:p.price,total=round2(unitPrice*a.p_qty),cr=round2(total-a.p_paid);p.qty=round6(p.qty-a.p_qty);
+    db.sales.push({id,name:p.name,qty:a.p_qty,unit:p.unit,total,price:round2(unitPrice),cost:p.cost,creditAmount:cr,type:!cr?'cash':cr>=total?'credit':'split',createdAt:o.at});
     if(cr>0)addDebt(a.p_customer,a.p_phone,cr);
   }
   if(o.fn==='pay'){const d=debt(a.p_customer);if(d){d.paid=round2(d.paid+a.p_amount);d.lastActivity=o.at}}
@@ -1279,7 +1285,8 @@ function sync(){
 }
 async function act(fn,args){
   if(fn==='sell'){
-    const p=db.products.find(x=>x.id===args.p_item),total=p?round2(p.price*args.p_qty):0;
+    if(args.p_item<0){const v=sellList().find(x=>x.id===args.p_item);args={...args,p_item:-args.p_item,p_bulk:true,p_qty:round6(args.p_qty*v.size)}}
+    const p=db.products.find(x=>x.id===args.p_item),total=p?round2((args.p_bulk?p.bulk_price/p.bulk_size:p.price)*args.p_qty):0;
     if(!p||args.p_qty>p.qty){alert('በቂ ክምችት የለም');return false}
     if(args.p_paid<total&&!args.p_customer.trim()){alert('የደንበኛ ስም አስገባ');return false}
   }
