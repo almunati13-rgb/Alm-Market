@@ -12,8 +12,8 @@ document.querySelector('.tabs').append(btn);
 const sec=document.createElement('section');sec.id='owner';sec.className='hidden';
 document.querySelector('main').append(sec);
 const show=()=>btn.classList.toggle('hidden',role!=='admin');
-const base=render;render=(...a)=>{base(...a);show()};show();
-btn.onclick=()=>{tab('owner');load()};
+const base=render;render=(...a)=>{db.products=db.products.filter(p=>!p.deleted_at);base(...a);show()};show();
+btn.onclick=()=>{tab('owner');view='rep';open=false;sel=pend=null;load()};
 async function load(){
   if(!R)sec.innerHTML='<div class="panel">እየጫነ ነው...</div>';
   const [a,b,c]=await Promise.all([sb.rpc('alm_report'),sb.from('alm_expenses').select('*').order('paid_on',{ascending:false}),sb.from('alm_sales').select('name,total,discount,discount_reason,at').gt('discount',0).order('id',{ascending:false}).limit(30)]);
@@ -75,7 +75,7 @@ function report(E){
 function expenses(){
   const now=today(),f=editing||paying||{kind:'ኪራይ'},from=editing?f.from_date:now;
   const dur=[['d1','1 ቀን (በዕለቱ ብቻ)'],['d2','2 ቀን'],['d3','3 ቀን'],['d7','7 ቀን'],['d15','15 ቀን'],...nums(1,6).map(([n])=>[n,n+' ወር']),...nums(1,6).map(([n])=>[n*12,n+' አመት']),['c','ራሴ ቀን ልምረጥ']];
-  if(!form)return `<button id="oNew" class="full">＋ ወጪ ጨምር</button><div class="panel"><h2>የወጪ መዝገብ</h2>${X.map(x=>`<p>${esc(x.kind)} · <b>${money(x.amount)}</b> ${esc(x.note)}<br><small class="muted">${et(x.from_date)} – ${et(x.to_date)}</small><br>${b(`data-e="${x.id}"`,'አስተካክል')}${b(`data-d="${x.id}"`,'ሰርዝ')}${x.next_due?b(`data-pay="${x.id}"`,'ቀጣዩን ክፈል'):''}</p>`).join('')||'<p class="muted">ገና ወጪ አልተመዘገበም።</p>'}</div>`;
+  if(!form)return `<button id="oNew" class="full">＋ ወጪ ጨምር</button><div class="panel"><h2>የወጪ መዝገብ</h2>${X.map(x=>`<p>${esc(x.kind)} · <b>${money(x.amount)}</b> ${esc(x.note)}<br><small class="muted">${et(x.from_date)} – ${et(x.to_date)}</small><br>${x.next_due?b(`data-pay="${x.id}"`,'ቀጣዩን ክፈል'):''}</p>`).join('')||'<p class="muted">ገና ወጪ አልተመዘገበም።</p>'}</div>`;
   return `<div class="panel"><h2>${editing?'ወጪ አስተካክል':'አዲስ ወጪ'}</h2>
   <label>አይነት</label><select id="oK">${opts(['ኪራይ','ደሞዝ','ግብር','ህክምና','ሌላ'].map(n=>[n,n]),f.kind)}</select>
   <label>መጠን (Br)</label><input id="oA" type="number" inputmode="decimal" value="${f.amount||''}">
@@ -94,19 +94,79 @@ function draw(){
   const now=today(),due=X.filter(x=>x.next_due&&x.next_due<=iso(Date.parse(now)+7*DAY));
   sec.innerHTML=due.map(x=>`<div class="notice" style="margin-bottom:8px">⏰ ${esc(x.kind)} ${esc(x.note)}፦ ${x.next_due<now?'ጊዜው አልፏል':'መክፈያ'} ${et(x.next_due)}</div>`).join('')+
   `<div style="margin-bottom:6px">${[['rep','📈 ሪፖርት'],['exp','💸 ወጪ'],['cap','📦 ካፒታል']].map(([v,n])=>b(`data-v="${v}"`,n,view===v)).join('')}</div>`+
-  (view==='rep'?report(perDay()):view==='exp'?expenses():capital());
+  (view==='rep'?report(perDay()):view==='exp'?expenses():view==='fix'?fix():capital())+
+  (view!=='fix'?'<div style="margin-top:120px;text-align:center"><button class="mini secondary" data-v="fix">🛠 ማስተካከያ</button></div>':'');
 }
 sec.onchange=e=>{
   const {id,value}=e.target;
+  if(id==='fYes')$('fSend').disabled=!e.target.checked;
   if(id==='oY'){year=+value;month=0;draw()}
   if(id==='oL')$('oEnd').classList.toggle('hidden',value!=='c');
   if(id==='oMore'&&value){if(value==='c')$('oCustom').classList.remove('hidden');else{per=+value;range=null;draw()}}
 };
 const close=()=>{form=false;editing=paying=null};
+// ===== correction center: password, then review, tick, submit =====
+let open=false,fk='item',sel=null,pend=null,H=[];
+const FL={name:'ስም',qty:'ብዛት',cost:'መግዣ ዋጋ',price:'መሸጫ ዋጋ',bulk_price:'ጅምላ ዋጋ',kind:'አይነት',amount:'መጠን',note:'ማብራሪያ',from_date:'ከ',to_date:'እስከ'};
+const show1=(k,v)=>v==null||v===''?'—':k.endsWith('date')?et(v):esc(String(v));
+const rowsOf=()=>fk==='item'?db.products:X;
+const title=x=>fk==='item'?x.name:x.kind+' · '+money(+x.amount)+' '+(x.note||'');
+const diff=(o,n)=>Object.keys(n).filter(k=>String(o[k]??'')!==String(n[k]??'')).map(k=>`<div>${FL[k]}፦ <s>${show1(k,o[k])}</s> → <b>${show1(k,n[k])}</b></div>`).join('');
+function fix(){
+  if(!open)return `<div class="panel"><h2>🔒 ማስተካከያ</h2><label>ፓስወርድ</label><input id="fPass" type="password"><button id="fOpen" style="margin-top:12px">ክፈት</button></div>`;
+  if(pend)return `<div class="panel"><h2>እርግጠኛ ነህ?</h2><p><b>${esc(title(pend.x))}</b></p>${pend.n?diff(pend.x,pend.n):'<p style="color:var(--red)"><b>ይሰረዛል</b> (በ30 ቀን ውስጥ መመለስ ትችላለህ)</p>'}
+    <p><label><input type="checkbox" id="fYes" style="width:auto"> አዎ፣ ✓ እርግጠኛ ነኝ</label></p><button id="fSend" disabled>Submit</button> <button id="fBack" class="secondary">ተመለስ</button></div>`;
+  if(sel){
+    const x=sel,f=(k,type='number')=>`<label>${FL[k]}</label><input id="f_${k}" type="${type}" value="${esc(String(x[k]??''))}">`;
+    return `<div class="panel"><h2>${esc(title(x))}</h2>${fk==='item'?f('name','text')+f('qty')+`<p class="muted">ብዛት በ ${esc(x.unit)}</p>`+f('cost')+f('price')+(+x.bulk_size?f('bulk_price'):''):
+      f('kind','text')+f('amount')+f('note','text')+dateIn('fF','ከ',x.from_date)+dateIn('fT','እስከ',x.to_date)}
+      <button id="fOk" style="margin-top:14px">✓ ጨርሻለሁ</button> <button id="fCancel" class="secondary">ተው</button>
+      <p style="margin-top:40px"><button id="fDel" class="mini danger">ሰርዝ</button></p></div>`;
+  }
+  const month30=iso(Date.now()-30*DAY);
+  return `<div class="panel"><h2>🛠 ማስተካከያ</h2>${b('data-k="item"','ዕቃዎች',fk==='item')}${b('data-k="expense"','ወጪ',fk==='expense')}
+    ${rowsOf().map(x=>`<p>${esc(title(x))}<br>${b(`data-s="${x.id}"`,'✎ ምረጥ')}</p>`).join('')||'<p class="muted">ምንም የለም</p>'}</div>
+    <div class="panel"><h2>የለውጥ ታሪክ</h2>${H.map(h=>`<p>${et(iso(Date.parse(h.at)+3*36e5))} · <b>${esc(h.old.name||h.old.kind)}</b> · ${h.new?'ተስተካክሏል'+diff(h.old,h.new):h.restored?'ተሰርዞ ተመልሷል':'ተሰርዟል'}${!h.new&&!h.restored&&h.at>month30?'<br>'+b(`data-r="${h.id}"`,'↩ መልስ'):''}</p>`).join('')||'<p class="muted">ባዶ ነው</p>'}</div>`;
+}
+const history=async()=>{H=(await sb.from('alm_history').select('*').order('id',{ascending:false}).limit(30)).data||[]};
+const done=async()=>{sel=pend=null;await refresh();await history();await load()};
+async function fixClick(t){
+  const d=t.dataset;
+  if(t.id==='fOpen'){
+    const {data}=await sb.auth.getUser(),{error}=await sb.auth.signInWithPassword({email:data.user?.email,password:$('fPass').value});
+    if(error)return alert('ፓስወርዱ ትክክል አይደለም');
+    if(queue().length)return alert('ገና ያልተላኩ አሉ፤ እስኪላኩ ጠብቅ');
+    open=true;await history();return draw();
+  }
+  if(d.k){fk=d.k;return draw()}
+  if(d.s){sel=rowsOf().find(x=>x.id==d.s);return draw()}
+  if(t.id==='fCancel'){sel=null;return draw()}
+  if(t.id==='fBack'){pend=null;return draw()}
+  if(t.id==='fDel'){pend={x:sel,n:null};return draw()}
+  if(t.id==='fOk'){
+    const v=k=>$('f_'+k).value.trim(),n={};
+    if(fk==='item'){n.name=v('name');['qty','cost','price',...(+sel.bulk_size?['bulk_price']:[])].forEach(k=>n[k]=v(k)===''?NaN:+v(k));
+      if(!n.name||!(n.qty>=0)||!(n.cost>=0)||!(n.price>0))return alert('የገባውን አረጋግጥ')}
+    else{Object.assign(n,{kind:v('kind'),amount:+v('amount'),note:v('note'),from_date:read('fF'),to_date:read('fT')});
+      if(!n.kind||!(n.amount>0)||!n.from_date||!n.to_date||n.to_date<n.from_date)return alert('የገባውን አረጋግጥ')}
+    if(!diff(sel,n))return alert('ምንም አልተቀየረም');
+    const changed={};for(const k in n)if(String(sel[k]??'')!==String(n[k]))changed[k]=n[k];
+    pend={x:sel,n:changed};return draw();
+  }
+  if(t.id==='fSend'||d.r){
+    if(d.r&&!confirm('ይመለስ?'))return;
+    t.disabled=true;
+    const {error}=d.r?await sb.rpc('alm_restore',{p_id:+d.r}):await sb.rpc('alm_edit',{p_kind:fk,p_id:pend.x.id,p_new:pend.n});
+    if(error){t.disabled=false;return alert(error.message)}
+    toast(t2());await done();
+  }
+}
+const t2=()=>'✓ ተስተካክሏል';
 sec.onclick=async e=>{
   const t=e.target,d=t.dataset,row=t.closest('[data-m]'),find=id=>X.find(x=>x.id==id);
   if(row){month=month===+row.dataset.m?0:+row.dataset.m;return draw()}
-  if(d.v){view=d.v;close();return draw()}
+  if(d.v){view=d.v;open=false;sel=pend=null;close();return draw()}
+  if(view==='fix')return fixClick(t);
   if(d.p){per=+d.p;range=null;return draw()}
   if(t.id==='oRange'){const a=read('oF'),z=read('oT');if(!a||!z||z<a)return alert('ቀኖቹን አረጋግጥ');range=[a,z];return draw()}
   if(t.id==='oNew'){form=true;return draw()}
