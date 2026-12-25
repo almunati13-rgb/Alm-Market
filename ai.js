@@ -35,7 +35,7 @@
     $ai('almAiAsk').disabled=true;$ai('almAiRefresh').disabled=true;
     try{
       const {data,error}=await sb.functions.invoke('alm-ai',{body:{message:message||'',report,language:lang}});
-      if(error)throw error;
+      if(error){const d=await error.context?.json?.().catch(()=>null);throw new Error(d?.error||d?.message||error.message)}
       if(!data||!data.ok)throw new Error(data?.error||'AI function failed');
       status.textContent='ትንተናው ተጠናቋል / Analysis ready';
       if(report){
