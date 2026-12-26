@@ -1052,6 +1052,22 @@ function render(){
   const latest=db.sales.length?db.sales[db.sales.length-1]:null;
   $('salesLabel').textContent=role==='admin'?t('sales'):(lang==='am'?'የአሁን ሽያጭ':'Latest sale');
   $('salesTotal').textContent=role==='admin'?money(round2(todaySales.reduce((a,s)=>a+Number(s.total!=null?s.total:s.qty*s.price),0))):(latest?money(latest.total!=null?latest.total:latest.qty*latest.price):'0 Br');
+  let when=$('saleWhen');
+  if(!when){
+    when=document.createElement('small');
+    when.id='saleWhen';
+    when.style.display='block';
+    $('salesTotal').after(when);
+  }
+  when.textContent='';
+  if(role!=='admin' && latest && latest.createdAt){
+    const d=new Date(latest.createdAt), h=d.getHours();
+    const ethHour=(h+6)%12||12;
+    const min=String(d.getMinutes()).padStart(2,'0');
+    const part=h<6?'ሌሊት':h<12?'ጠዋት':h<18?'ከሰዓት':'ማታ';
+    const date=d.toLocaleDateString('am-ET-u-ca-ethiopic',{day:'numeric',month:'long',year:'numeric'});
+    when.textContent=`${date} • ${ethHour}:${min} ${part}`;
+  }
   $('stockCount').textContent=db.products.length;
   $('debtTotal').textContent=money(round2(db.debts.reduce((a,d)=>a+debtBalance(d),0)));
 
