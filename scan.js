@@ -219,11 +219,11 @@ saveItem=async args=>{
 // ===== two ways of selling side by side: ✍️ by hand, 📷 by code =====
 const mark=p=>p?.code?'📷':'✍️';
 const byName=n=>db.products.find(p=>p.name===n);
-// the manual sale form lists only items without a code
+// the manual sale form lists every item; 📷 marks the ones that also have a code
 const baseOptions=renderSellProductOptions;
 renderSellProductOptions=q=>{
   baseOptions(q);
-  [...$('sellProduct').options].forEach(o=>{if(db.products.find(p=>p.id===Math.abs(+o.value))?.code)o.remove();else o.text='✍️ '+o.text});
+  [...$('sellProduct').options].forEach(o=>{o.text=mark(db.products.find(p=>p.id===Math.abs(+o.value)))+' '+o.text});
   updateSaleOptions();
 };
 const split=document.createElement('small');split.style.marginTop='4px';$('salesTotal').after(split);

@@ -1377,6 +1377,44 @@ load();
   filter();
 })();
 </script>
+<script>
+(()=>{
+  const sel=document.getElementById('sellProduct');
+  const search=document.getElementById('sellProductSearch');
+  const chips=document.createElement('div');
+  chips.id='quickPick';
+  chips.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:8px 0';
+  search.after(chips);
+  const draw=()=>{
+    const count={};
+    db.sales.forEach(s=>count[s.name]=(count[s.name]||0)+1);
+    const nameOf=o=>sellList().find(p=>String(p.id)===o.value)?.name;
+    let list=[...sel.options];
+    if(!search.value.trim()) list.sort((a,b)=>(count[nameOf(b)]||0)-(count[nameOf(a)]||0));
+    chips.replaceChildren(...list.slice(0,8).map(o=>{
+      const b=document.createElement('button');
+      b.type='button';
+      b.textContent=nameOf(o)||o.text;
+      const on=o.value===sel.value;
+      b.style.cssText='padding:10px 14px;font-size:15px;border-radius:20px;border:1px solid #1e4d33;'+(on?'background:#1e4d33;color:#fff':'background:#fff;color:#1e4d33');
+      b.onclick=()=>{
+        sel.value=o.value;
+        sel.dispatchEvent(new Event('change'));
+        draw();
+        document.getElementById('sellUnit').focus();
+      };
+      return b;
+    }));
+    if(!list.length&&search.value.trim()) chips.textContent=lang==='am'?'ይህ ዕቃ የለም':'No such product';
+  };
+  let queued=false;
+  const later=()=>{if(!queued){queued=true;setTimeout(()=>{queued=false;draw()})}};
+  new MutationObserver(later).observe(sel,{childList:true});
+  sel.addEventListener('change',later);
+  search.addEventListener('input',later);
+  later();
+})();
+</script>
 </body>
 </html>
 <script>
