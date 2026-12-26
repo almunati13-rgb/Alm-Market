@@ -1350,6 +1350,33 @@ load();
 <script src="./scan.js"></script>
 <script src="./ui.js"></script>
 <script src="./ai.js?v=5"></script>
+<script>
+(()=>{
+  const rows=document.getElementById('productRows');
+  const box=document.createElement('input');
+  box.id='prodSearch'; box.type='search';
+  box.style.cssText='width:100%;box-sizing:border-box;margin:0 0 12px;padding:12px;font-size:16px;border:1px solid #ccc;border-radius:12px';
+  const table=rows.closest('table');
+  table.before(box);
+  const none=document.createElement('p');
+  table.after(none);
+  const filter=()=>{
+    const am=typeof lang==='undefined'||lang==='am';
+    box.placeholder=am?'🔎 ዕቃ ፈልግ...':'🔎 Search product...';
+    const q=box.value.trim().toLowerCase();
+    let found=0;
+    for(const tr of rows.rows){
+      const show=tr.cells[0].textContent.toLowerCase().includes(q);
+      tr.style.display=show?'':'none';
+      if(show) found++;
+    }
+    none.textContent=q&&!found?(am?'ይህ ዕቃ የለም':'No such product'):'';
+  };
+  box.addEventListener('input',filter);
+  new MutationObserver(filter).observe(rows,{childList:true});
+  filter();
+})();
+</script>
 </body>
 </html>
 <script>
