@@ -1389,6 +1389,7 @@ load();
     const count={};
     db.sales.forEach(s=>count[s.name]=(count[s.name]||0)+1);
     const nameOf=o=>sellList().find(p=>String(p.id)===o.value)?.name;
+    if(!search.value.trim()){chips.replaceChildren();return}
     let list=[...sel.options];
     if(!search.value.trim()) list.sort((a,b)=>(count[nameOf(b)]||0)-(count[nameOf(a)]||0));
     chips.replaceChildren(...list.slice(0,8).map(o=>{
